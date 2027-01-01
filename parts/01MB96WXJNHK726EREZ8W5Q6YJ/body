@@ -1,0 +1,7 @@
+Branch `window-follows-folder-choice`, stacked on story 3.
+
+**Tests first:** `app/test/identity.test.ts` over the same fixture, plus `childEnv`; `app/test/identityFiles.test.ts` for reading; the flagged window in `testWindow.test.ts`.
+
+**Code:** `identity.ts`, `identityFiles.ts` (reading only; `record` is always null until story 5), `main.ts` in the spec's order, `daemon.ts`, `daemonBuild.ts`, `scripts/app`, `scripts/identity.ts`, `scripts/deploy.ts`, `scripts/deployYours.ts`. Keep `place`'s result the same shape.
+
+**Check:** the window tier, then `scripts/window` with a steps file that opens the window and reads its title. By hand, with a temporary home: the file says `separate`, and the folders, the bundle's name and the title are Mozaic Dev's.

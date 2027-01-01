@@ -1,0 +1,7 @@
+Branch `slow-first-start`, stacked on story 6.
+
+**Tests first:** `app/test/startingWindow.test.ts` with a fake window and clock, for each case the spec lists; the limits in `testWindow.test.ts`.
+
+**Code:** `startingWindow.ts`, `starting.html` copied by `app/scripts/build.ts`, the two limits in `ensureDaemon`, and the order of opening and closing in `main.ts`. The words come in as input, so the updater can reuse the window.
+
+**Check:** the window tier. By hand, with a `MOZAIC_DAEMON` script that waits 15 seconds: the small window appears at 10 seconds and goes when the real one opens, in light and dark. Put both pictures in the pull request.

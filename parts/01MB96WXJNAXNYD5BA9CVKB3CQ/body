@@ -1,0 +1,11 @@
+Branch `commands-keep-to-their-mozaic`, from `upstream/main`.
+
+**Tests first**
+
+- `mozaic_command(dir)` in `crates/mozaicd/tests/common/mod.rs` removes the six variables and sets the three folders as `Paths::under` lays them out. Move every `CARGO_BIN_EXE_mozaic` in `tests/daemon/` (`files.rs`, `panels.rs`, `your_extensions.rs`, `agent.rs`, `mcp.rs`, `cli.rs`) to it. A call that set its own folder keeps doing so. A call with no folder of its own uses the test's temporary one.
+- A test that runs one `mozaic ext` command with all six variables set to a second temporary folder, and finds that folder untouched.
+- Unit tests for the environment of `mozaic_servers`, `mcp_config`, `mozaic_command` in catalog, and `Tools::command` in devtools.
+
+**Code:** the rows of the spec's extensions table, except the agent's own environment, which is story 3. `mcp_config` takes the folders as arguments, so it stays pure. The data folder is the parent of `MOZAIC_SOCKET`; put that in one small function in each extension that needs it, or in `mozaic-reactor` if one there already reads the environment.
+
+**Check:** `scripts/build-wasm`, `cargo nextest run -p agent-extension -p catalog-extension -p devtools-extension --run-ignored all`, and the `daemon` tests of `mozaicd`.

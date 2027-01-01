@@ -1,0 +1,11 @@
+Branch `cli-follows-folder-choice`, stacked on story 2.
+
+**Tests first:** `fixtures/checkout-folders.json`, with every case the spec's Testing section names, each listing the resolvers it covers and its input and answer. Cases for the rule come in story 5; here a missing file answers `shared`. Unit tests in `folders.rs` read the file with `include_str!`.
+
+**Code**
+
+- `crates/mozaicd/src/bin/mozaic/folders.rs`: a pure `resolve(input) -> Folders` and a thin `paths()` that reads the environment, the choice file and the executable's real path.
+- Replace each `Paths::from_env()` under `src/bin/mozaic/`. End with `grep -rn "Paths::from_env" crates/mozaicd/src/bin/mozaic` showing only `folders.rs`.
+- `extensions/agent/src/session.rs`, `launch`: the four variables, never inside a container, and the provider's own win.
+
+**Check:** `cargo test -p mozaicd --bin mozaic`, agent's tests with the replay ones, and the `daemon` tests.

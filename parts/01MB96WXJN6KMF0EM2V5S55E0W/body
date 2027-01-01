@@ -1,0 +1,17 @@
+Branch `mozaic-knows-its-version`, from `upstream/main`.
+
+**Tests first**
+
+- `app/test/version.test.ts`: `parseVersion` accepts `0.2.0`, `0.2.0-rc.1`, `0.2.0+abc`, `0.2.0-rc.1+abc`, and refuses `v0.2.0`, `0.2`, `01.2.0`, `""`, `1.0.0-01`, `1.0.0-`, `1.0.0+`, and 257 characters.
+- `app/test/packageVersion.test.ts`: `packageVersion({ asked, app, commit })` for asked set, undefined, empty, garbage (throws the spec's sentence), already with `+`, and no commit.
+- A unit test in `crates/mozaicd/src/lib.rs`'s neighbourhood that `VERSION` is `RELEASE` when it is set and the crate's version when it isn't.
+
+**Code**
+
+- `crates/mozaicd/src/lib.rs`: the two constants from the spec. Nothing in the daemon uses them yet; they are `pub`, so nothing warns.
+- `app/src/main/version.ts`: `parseVersion` and `OWN_VERSION`, read from a `define` named `process.env.MOZAIC_VERSION` that `app/scripts/build.ts` sets for `main/main.ts` only.
+- `scripts/packageVersion.ts`: the pure function, and a main part that reads the environment, `app/package.json` and `git rev-parse --short=12 HEAD`, and prints the answer.
+- `scripts/package`: as the spec's table. Read the version and unset the variable before the first `cargo build`, so a bad version fails at once and the debug build never sees it. The check of `CFBundleShortVersionString` uses `plutil -extract CFBundleShortVersionString raw` on the built app.
+- `docs/reference.md`: the `scripts/package` row says `MOZAIC_VERSION`, and what happens without it.
+
+**Check:** the window tier, and `cargo test -p mozaicd --lib`. Then one real `MOZAIC_VERSION=0.2.0-rc.1 scripts/package`, unsigned: the DMG's name, the app's version, and `strings` on the packaged `mozaicd` all say so, and `MOZAIC_VERSION=banana scripts/package` stops before building.

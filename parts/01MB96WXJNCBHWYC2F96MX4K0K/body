@@ -1,0 +1,11 @@
+Branch `one-daemon-per-folder`, from `upstream/main`.
+
+**Tests first**
+
+- Rust, calling `serve` on a temporary folder with empty `builtins`: a taken lock refuses, and `log.sqlite` doesn't exist afterwards; a freed lock lets the next one in; the socket-answers refusal is the same error.
+- `daemon.test.ts`, with the time between starts as a parameter: the four rows of the spec's table, 75 while the other is starting, 75 while the other is stopping, and two `ensureDaemon` calls at once. The fake daemon is a small script, as in the file today.
+- `deployDaemon.test.ts`: an exit with 75 doesn't end the wait.
+
+**Code:** the lock in `server.rs`, before `prepare` looks at the socket but after it makes the folder, so split `prepare` if needed; a public `AlreadyRunning`; `main.rs` maps it to exit code 75; `start` in `daemon.ts`; `exited` in `deployDaemon.ts` and its caller in `deploy.ts`.
+
+**Check:** the `daemon` tests, the window tier. By hand: start `mozaicd` twice on one temporary folder.

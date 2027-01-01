@@ -1,0 +1,7 @@
+Branch `checkouts-are-separate`, stacked on story 4.
+
+**Tests first:** the rule's cases in the fixture, for both resolvers; the writing cases in `identityFiles.test.ts`, two writers included.
+
+**Code:** the rule in `identity.ts` and `folders.rs`, the mark, writing the choice, and the two printed lines. Docs: `README.md`, `docs/your-data.md`, `docs/reference.md`, in plain words, with how to go back to one set of folders and to run `mozaic stop` first.
+
+**Check:** both tiers. By hand in temporary homes: a home with today's data stays shared; an empty home gets Mozaic Dev; an installed app opened first is never shared by a later checkout.

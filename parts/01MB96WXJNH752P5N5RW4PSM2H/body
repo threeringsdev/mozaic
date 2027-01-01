@@ -1,0 +1,7 @@
+Branch `window-checks-daemon-version`, stacked on story 7, with story 1 merged in.
+
+**Tests first:** `compareVersions` against semver.org's chain and the spec's table; `versionStep` for every row; `runningVersion` and `startedFrom` against a fake daemon; quiet, busy and hanging `claudes`; a newer daemon never stopped. In Rust, the header on a real connection.
+
+**Code:** the header in `connection`, the rest of `version.ts`, `runningVersion` and `startedFrom` in `daemon.ts`, the steps in `ensureDaemon`, the newer dialog in `main.ts`, and the check when a daemon comes back.
+
+**Check:** both tiers. By hand, two packaged builds from story 1's script, in a temporary home: older under newer when quiet and when busy, and newer under older. Pictures of both dialogs in the pull request.

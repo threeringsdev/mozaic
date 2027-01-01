@@ -1,0 +1,14 @@
+The design is the spec of the same name. This plan gives the order, the files, the tests to write first, and how each pull request is checked. Where the two disagree, the spec wins; say so in your report.
+
+For every story:
+
+- Work in a worktree from `scripts/worktree new <branch>`. A story that depends on nothing is cut from `upstream/main`; a stacked one from the branch it needs.
+- Write the failing test, see it fail, write the code, see it pass. No code comments. Follow the neighbouring files.
+- Changes are additive: a person who changes nothing sees what they see today, except where the spec says otherwise.
+- Run the tier from `CLAUDE.md`, once, at the end. Use `scripts/heavy` for cargo and `scripts/build-wasm`.
+- No D numbers, no `CHANGELOG.md` line, no What's new entry. Wording and looks the spec lists as open are named in the pull request with options and a recommendation.
+- One commit per pull request where that reads well: a short title, then a paragraph saying what changed and why.
+
+One upstream issue covers the three changes to the daemon's source (the version constants, the lock, and the header). Open it before story 1 and name it in those pull requests.
+
+Stories 1, 2 and 6 need nothing and can be built at the same time. 3, 4 and 5 follow 2. 7 follows 6. 8 follows 1 and 7.
