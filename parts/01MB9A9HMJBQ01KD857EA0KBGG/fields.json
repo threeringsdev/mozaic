@@ -1,1 +1,1 @@
-{"format":"workbook.relic-part-fields","version":1,"fields":{"title":"5. Add a prebuilt extension"}}
+{"format":"workbook.relic-part-fields","version":1,"fields":{"needs":["3. The command line knows downloads","4. Pack an extension for others to install"],"title":"5. Add a prebuilt extension"}}
