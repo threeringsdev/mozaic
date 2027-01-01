@@ -17,7 +17,7 @@ Pushing a tag such as `v0.2.0` to `threeringsdev/mozaic` makes a signed, notariz
 4. Open the draft on the releases page. It has the DMG, a zip of the app, `manifest.json`, and `SHA256SUMS`, with notes on installing it above the list of changes. A tag with a `-`, such as `v0.2.0-rc.1`, is marked as a prerelease.
 5. Install the DMG on a Mac and try it, then publish the draft.
 
-When a run fails for a reason outside the repository, such as Apple's service being down, run its failed jobs again. When something has to be fixed, fix it on `main` and make a new tag. Don't move a tag.
+When a run fails for a reason outside the repository, such as Apple's service being down, run its failed jobs again. If **Draft the release** is the one that failed, first delete the draft it may have left. When something has to be fixed, fix it on `main` and make a new tag. Don't move a tag.
 
 ## Try the workflow without a release
 

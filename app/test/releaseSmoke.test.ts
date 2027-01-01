@@ -119,6 +119,11 @@ describe("trying a packaged app", () => {
     ["a script that fails", [reply(1, said("no engine", true)), ...READS.slice(1)], "no engine"],
     ["a script that isn't answered", READS.slice(1), "mozaic_run_script didn't answer"],
     ["a script that reads something else", [reply(1, said("{}")), ...READS.slice(1)], "mozaic_run_script answered {}"],
+    [
+      "a script that sends something out",
+      [...READS.slice(0, 1), reply(2, said("ok")), ...READS.slice(2)],
+      "ran a tool that sends",
+    ],
   ])("fails one with %s", async (_, reads, problem) => {
     commands({ reads })
     await expect(trying()).rejects.toThrow(problem)

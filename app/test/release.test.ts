@@ -180,6 +180,20 @@ describe("the release workflow", () => {
     expect(where((job) => /\w+: write/.test(job))).toEqual(["publish"])
   })
 
+  it("leaves a draft, of an app that passed every check", () => {
+    const [checked = "", gathered = ""] = (jobs.sign ?? "").split("- name: Gather the release's files")
+    expect(checked).toContain('scripts/release.ts verify "$APP" "$DMG"')
+    expect(checked).toContain('scripts/release.ts smoke "$APP"')
+    expect(gathered).toContain("name: release\n")
+    expect(jobs.publish).toContain("\n    needs: [build, sign]\n")
+    expect(jobs.publish).toMatch(/gh release create .* --draft --verify-tag /)
+  })
+
+  it("runs a bun that can ask a daemon its version, which 1.4.0 to 1.4.3 can't", () => {
+    const versions = Array.from(workflow.matchAll(/bun-version: (.*)/g), ([, version]) => version)
+    expect(new Set(versions)).toEqual(new Set(["1.4.5"]))
+  })
+
   it("builds from nothing kept by another run", () => {
     expect(workflow).not.toMatch(/uses: .*cache/)
     expect(workflow.match(/no-cache: true/g)).toHaveLength(workflow.match(/uses: oven-sh\/setup-bun@/g)?.length ?? 0)

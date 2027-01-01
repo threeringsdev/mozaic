@@ -171,11 +171,8 @@ const main = async ([command, ...args]: readonly string[]) => {
   }
 }
 
-if (import.meta.main) {
-  try {
-    await main(process.argv.slice(2))
-  } catch (error) {
+if (import.meta.main)
+  main(process.argv.slice(2)).catch((error: unknown) => {
     console.error(`scripts/release.ts: ${error instanceof Error ? error.message : error}`)
     process.exitCode = 1
-  }
-}
+  })
