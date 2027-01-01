@@ -1,0 +1,6 @@
+`<namespace>:<name>`, such as `kim:github-prs`, always means the download. A short name can also be your own folder: a download of `kim:git` and your copy of the built-in `git` are both `git`.
+
+- Every command Mozaic prints about a download uses the full name. That covers `told` in `mcp/confirmed.rs`, `wasm` in `mcp/script/engines.rs`, `kept_engines` in `share.rs`, and `reads::ask`. The key of `told`'s notice uses it too.
+- Every request catalog sends devtools about a loaded download uses the full name.
+
+On the command line, `installed::find(paths, name)` also accepts a short form. It looks for your folder of that name, then a download's folder name, then a download's short name. If two downloads share one: `two downloads are named queue: a:queue and b:queue; use the full name`.

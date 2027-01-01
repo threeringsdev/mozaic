@@ -1,0 +1,2 @@
+- **Compatibility spec:** `[uses]` and its sentences, `Loaded::settle(before)` and its order, `shadowed`, loading against the running WIT, and the fit check for built files. That spec defines them. This one says only what it adds.
+- **Identity spec:** the command line finds the data folder from the socket, and devtools, catalog, and the MCP servers pass on which Mozaic they belong to. Without it, a development Mozaic's Add page would install into the real app's folder.

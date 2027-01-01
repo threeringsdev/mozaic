@@ -1,0 +1,23 @@
+`mozaic ext pack [folder] [--into <folder>]` is for authors.
+
+1. Check for a git repository, an `origin` on github.com, and nothing uncommitted. Otherwise stop, as with `commit your changes first, so the release names the commit it was built from`.
+2. Build a release into a temporary folder.
+3. Add `wit/history` and the script engines, which `copy_package` leaves out, and the license files.
+4. Stop if any wasm file still holds your home folder's path.
+5. Write the archive with sorted paths, zero times and owners, and mode 644, then write the JSON.
+6. Run the verification below on the result.
+
+**The build.** `built` and `built_panel` take a small `Packing` option with the target folder, `<cache>/packing`, and the folders to remap: home, cargo, the SDK, and the extension. `Cargo::build` passes them as `--remap-path-prefix` in `CARGO_ENCODED_RUSTFLAGS`, since a folder's name may hold spaces, and adds the stack-size flag it puts in `RUSTFLAGS` today. An extension that is one `src/panel.rs` file goes through `built_panel`. When packing, that doesn't open the panel beside your terminal.
+
+Steps 3 to 6 are one function that takes a built folder, so tests needn't build.
+
+The files go to `<cache>/packed/<folder name>-<version>/` unless `--into` names another place. It ends with:
+
+```
+packed kim:github-prs 0.3.0 at 1a2b3c4d5e6f
+  <folder>/mozaic-extension.tar.gz
+  <folder>/mozaic-extension.json
+Push that commit, then attach both files to a release:
+  gh release create v0.3.0 --target <full commit> <both files>
+Try it first with: mozaic ext add <folder> --prebuilt
+```

@@ -1,0 +1,1 @@
+{"format":"workbook.relic-part-fields","version":1,"fields":{"chosen":"Each locks its own staging folder for its whole life, and a shared lock is held only while something installed changes.","status":"decided","title":"How do two commands share the installed folder?"}}

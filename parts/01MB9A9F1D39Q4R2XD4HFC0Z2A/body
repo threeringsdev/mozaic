@@ -1,0 +1,2 @@
+- **`git init` in the folder and reuse `mozaic.added`.** Least code, but it needs git, and a failing git reads as "your own code".
+- **A new `downloaded` value in catalog's `source`.** It changes a record that tune, devtools, and agent use.

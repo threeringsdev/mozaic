@@ -1,0 +1,3 @@
+The app shows those packages without their namespace, so one could pass for Mozaic's own, or clash with something shipped later. Source installs keep today's rule.
+
+- **Refuse only packages shipped today.** It leaves both problems.

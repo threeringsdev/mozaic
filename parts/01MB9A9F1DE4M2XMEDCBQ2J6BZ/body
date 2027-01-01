@@ -1,0 +1,24 @@
+It is written by temporary file and rename.
+
+```json
+{
+  "format": 1,
+  "package": "kim:github-prs",
+  "version": "0.3.0",
+  "repo": "https://github.com/kim/github-prs",
+  "commit": "<40 or 64 hex digits>",
+  "source": { "kind": "github", "tag": "v0.3.0", "pinned": false },
+  "archive": { "size": 1468006, "sha256": "<digest>" },
+  "files": [{ "path": "mozaic.toml", "size": 812, "sha256": "<digest>" }],
+  "installedAt": "2027-01-01T09:12:00Z",
+  "tools": { "list-prs": "<its definition>" },
+  "readsConfirmed": ["list-prs"]
+}
+```
+
+- `source` is `{ "kind": "folder", "path": "…" }` for a release added from a folder. `repo` and `commit` come from the release's JSON either way, so either kind can be forked.
+- `files` is the list in the release's JSON.
+- `tools` holds each tool and script engine you confirmed, as `pins::Definitions`.
+- `readsConfirmed` names the read tools your agent may call without asking. It lists names, so an older yes doesn't cover a read tool that an update adds.
+
+A new library module, `crates/mozaicd/src/installed.rs`, reads and writes records for the daemon and the command line. If a record is missing or unreadable, nothing is confirmed: `pins::unconfirmed` returns `Unconfirmed::All`, and no read tool skips its question.

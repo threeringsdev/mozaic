@@ -1,0 +1,8 @@
+**Trust is by location.** `mozaicd::downloaded(folder)` is true when the folder's parent is named `installed`. Shipped extensions are ruled out first, and everything of yours has the parent `extensions`, links included. It needs no environment, so it works in every process that has the folder.
+
+- `quiet_in`, `labels::added`, and `reads::held_back` treat a download as added. So do the script engines, which use the same answer.
+- `quiet_in` takes the tool's name, and looks for it in `readsConfirmed`.
+- `pins::pin`, `pins::pinned`, and `reads::set` use the record for a download and git config for anything else.
+- **A missing folder counts as added, with nothing confirmed.** Today git fails there, which reads as your own code. It matters now that a removed extension keeps running.
+
+`Extension.source` stays `yours`, so no catalog record changes.

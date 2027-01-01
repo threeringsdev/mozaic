@@ -1,0 +1,15 @@
+| Where | For a download |
+|---|---|
+| List | A group, `Downloaded`, after Your panels, with its own filter chip. It isn't under Yours |
+| Row badge | `Downloaded` |
+| Page subtitle | `Downloaded · kim:github-prs` |
+| Subtitle when it didn't load | `Downloaded, didn't load` |
+| `Change it with your agent…` | Shown. Asks first: `Make your own copy of github-prs to change? It builds on your Mac, and Mozaic trusts it as your own code from then on.` |
+| `Fix it with your agent`, when stopped or didn't load | Asks the same first |
+| The guide your agent reads | The source says `downloaded`, not `yours`, and its guide says `Don't edit its folder. mozaic ext fork kim:github-prs makes a copy to change.` |
+
+`stopped_banner`, `customizing`, and the read tools' switch send the full package name for a download.
+
+The Add page's text becomes: `Mozaic looks for a release its author built, checks the files, and shows what it can do. Nothing of it runs until you choose Add it. If there is no such release, it clones the source and shows its commit and build scripts first. Build and review then builds it.`
+
+The group, badge, subtitles, confirm text, and Add page text are visible choices. List them as options in the pull request.

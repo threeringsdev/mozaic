@@ -1,0 +1,40 @@
+Every story goes upstream and is one pull request. None touches the host or `reactor.wit`. One issue covers the daemon changes in stories 1, 2, 3, and 5. Each story updates `docs/reference.md`.
+
+1. **Downloads load from their own folder**
+   - Changes: `Paths::installed`, the third root, putting back gone packages, `keep_running`, Try again, the new ending, showing problems once, `fingerprint`, and `extension_wit_dirs_beside`. Nothing writes the folder yet.
+   - Depends on: "Version ranges against what is running" (compatibility spec), which adds `settle`, `shadowed`, and the running WIT.
+   - Touches: the daemon.
+2. **A download is never trusted as your own code**
+   - Changes: `installed.rs` and the record, `downloaded`, the trust functions, a missing folder counting as added, full names in `told` and the script engines, and devtools' `to_rebuild` and `was_added`.
+   - Depends on: Downloads load from their own folder.
+   - Touches: the daemon, in `tools.rs` and the new module.
+3. **The command line knows downloads**
+   - Changes: `find`, `list`, `remove`, `tools`, `reads`, the refusals, `storage`, and `MOZAIC_INSTALLED`.
+   - Depends on: A download is never trusted as your own code; "The command line follows a folder choice" (identity spec).
+   - Touches: the daemon, for one variable in `cargo_workspace.rs`.
+4. **Pack an extension for others to install**
+   - Changes: the release format, `ext pack`, and verification steps 1 to 10.
+   - Depends on: "Records that accept fields they don't know" and "Version ranges while reading WIT" (compatibility spec). Files packed before the first would break when a record gains a field. Independent of stories 1 to 3.
+   - Touches: none of the three.
+5. **Add a prebuilt extension**
+   - Changes: staging and the locks, fetching, `check_folder`, `ext add --prebuilt`, `--expect`, and `--json`. Also `docs/threat-model.md`, `docs/your-data.md`, and `docs/extensions/store.md`.
+   - Depends on: The command line knows downloads; Pack an extension for others to install; "Built files are checked against this Mozaic" (compatibility spec).
+   - Touches: the daemon's source, for one exported function it doesn't call.
+6. **Update a download, and go back**
+   - Changes: `ext update` for a download, the swap and its recovery, `--from`, and `--back`.
+   - Depends on: Add a prebuilt extension.
+   - Touches: none of the three.
+7. **Fork a download**
+   - Changes: `ext fork`, its guide file, and catalog's panel sweep.
+   - Depends on: Add a prebuilt extension.
+   - Touches: none of the three.
+8. **The app adds prebuilt extensions**
+   - Changes: devtools' `preview` and `add`, and the Add page's text.
+   - Depends on: Add a prebuilt extension; "Tests and extension commands keep to their own Mozaic" (identity spec).
+   - Touches: none of the three.
+9. **The app shows downloads and forks them**
+   - Changes: the Extensions pages table, `The download under it runs instead.`, `Making::Fork`, Fix it, names with a colon, and the read tools' line.
+   - Depends on: Fork a download; "The app says an extension is turned off" (compatibility spec); "Tests and extension commands keep to their own Mozaic" (identity spec).
+   - Touches: none of the three.
+
+Stories 6 and 7 are independent of each other, and so are 8 and 9. Put 5 to 9 in one release. With 5 alone, the app would list a download as Yours and couldn't change it.

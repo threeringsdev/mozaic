@@ -1,0 +1,1 @@
+- **Watch the daemon after the swap and undo.** `check_folder` already ran the same code, and the old build keeps running if loading fails. Undoing could also leave facts the older version can't read.

@@ -1,0 +1,41 @@
+`extensions::load` takes the installed folder as a third root, and loads it after yours.
+
+| The package is | What happens |
+|---|---|
+| held by nothing else | The download loads, with `yours: true` |
+| held by a loaded extension of yours | The download goes into `shadowed`, with no message |
+| shipped | A problem; the download never loads |
+| not the one its folder is named for | A problem |
+
+If your copy fails to load at a start, the download loads and your copy's problem is listed. A download that fails to load is a problem only when nothing of yours runs in its place.
+
+The two problems keep the prefix catalog reads:
+
+- `your extension in <folder> didn't load: Mozaic ships kim:queue now, so this download is off; mozaic ext remove kim:queue takes it away`
+- `your extension in <folder> didn't load: it holds kim:queue, but its folder is named for another package`
+
+The first happens when a newer Mozaic ships a package you had downloaded. Installing one that is already shipped is refused earlier.
+
+The compatibility spec's order after loading stays as it is: put back gone packages, `keep_running`, the range check, then `leave_out_items_without_a_place`. This work changes three of its steps.
+
+**1. Gone packages.** A package that was running and has no folder now is put back from `before`, and everything else reloads. It adds the problem `kim:github-prs was removed; it keeps running until Mozaic restarts`.
+
+**2. `keep_running`.** Today it would restore the old download over a new fork, because the download's folder is still there but isn't in the list. An old extension is now put back only when all of these hold:
+
+- its folder is still there, and didn't stop on a range (the compatibility spec's rule);
+- it is neither in the list nor in `shadowed`;
+- nothing that outranks it holds its package. Yours outrank shipped ones, shipped ones outrank downloads, and of two of yours the first by folder wins.
+
+When it is put back over a download, the download moves to `shadowed`.
+
+**3. Try again.** The first step of the range check loads folders that stopped on a range once more, against the running WIT. It now does this for every folder of yours and every download that failed to load. One that loads takes its place by the table above, in place of anything step 2 put back for it, and its problem is dropped. Repeat while a folder loads that didn't before. `Loaded` keeps each failure with its folder until the end of `settle`, when those left become lines.
+
+**Which WIT a download's dependents see.** In the first pass, a download's `wit` folder is left out when one of your folders holds the same package. That is a first guess, made before anything has loaded. If your copy then fails or is still building, the download is what runs, and step 3 loads its dependents against the download's WIT. So a broken fork at 0.4.0 doesn't turn off an extension pinned to the download's 0.3.0.
+
+Builds and checks in the command line can't see what loaded, so they keep the first guess. `mozaic_witgen::extension_wit_dirs_beside(yours, installed)` makes it, and the daemon, `bump::wit_dirs`, and `repo_build_script` all call it. Builds find the folder through a new `MOZAIC_INSTALLED` variable, written beside `MOZAIC_EXTENSIONS` in the workspace's cargo config.
+
+**One more ending.** When an out-of-range fork gives way to its download, the compatibility spec's sentence ends with `; the download under it runs instead`. Catalog treats it as "another copy runs" and shows `The download under it runs instead.`
+
+**Showing problems once.** `reload_extensions` shows only the problems that weren't in `problems_before`, the list from the reload before. One that clears and comes back is shown again.
+
+**`fingerprint`** includes the installed folder in both calls in `server.rs`. `naming::migrate` skips it, and `storage::swept_kinds` reads it.

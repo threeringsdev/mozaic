@@ -1,0 +1,27 @@
+`Paths::installed()` is `<data>/installed`. Each Mozaic has its own, because it follows the data folder.
+
+```
+installed/
+  kim-github-prs/              the unpacked files, named by paths::folder_of(package)
+  .records/kim-github-prs.json the install record
+  .previous/kim-github-prs/    the version before this one
+  .previous/kim-github-prs.json
+  .staging/<random>/           one command's work in progress
+    lock
+    files/                     the unpacked release
+    compiled/                  what the load check compiles
+    record.json                the new record
+    old.json                   the record it replaces, during a swap
+  .lock
+```
+
+`extensions::roots` skips the dot folders, because they hold no `mozaic.toml` of their own.
+
+**Two locks.** Both use `File::try_lock`, as the daemon's lock does, so the system frees them when a command ends or crashes.
+
+- **A staging folder's `lock`** is held by the command that made it, for its whole life, questions included.
+- **`.lock`** is held only for moments: to make or clean staging folders, and to change records, live folders, or `.previous`. No download, load check, or question happens under it. A command waits up to 10 seconds for it, then says `another mozaic ext command is changing your downloads; try again when it's done`.
+
+So two commands can wait at their questions at once, and neither deletes the other's files.
+
+**Cleaning.** A command that takes `.lock` first looks at each staging folder whose own lock is free. Its command has ended, so the folder is removed. If it holds `old.json`, a swap was cut short, and it is finished or undone first, as Updating says. A record with no folder is removed too.

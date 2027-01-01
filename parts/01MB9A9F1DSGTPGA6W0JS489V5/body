@@ -1,0 +1,20 @@
+| Command | For a download |
+|---|---|
+| `list` | `kim:github-prs (downloaded, 0.3.0)`, plus `; your fork runs in its place` when shadowed |
+| `update` | As above. By short name when you have a fork: `github-prs is your fork of kim:github-prs; mozaic ext update kim:github-prs updates the download under it` |
+| `remove` | Folder to the Trash, then the record and previous version are deleted. `--forget` refuses while a fork holds the package: `your fork in <folder> uses the same data; remove it first` |
+| `tools`, `reads` | As for an added extension, kept in the record. `reads <name> on` confirms the read tools it has now |
+| `new` | Works with a name a download uses, since `new` makes `me:<name>`. From then on the short name means yours |
+| `unlink` | `kim:github-prs is a download, not a link; mozaic ext remove kim:github-prs takes it away` |
+| `customize`, `diff`, `shipped`, `catch-up`, `reset`, `retire`, `offer`, `offered`, `reply`, `list-in-store`, `listed` | `kim:github-prs is a download; mozaic ext fork kim:github-prs makes your own copy to change` |
+| `link`, `bump`, and `mozaic build`, `test` | The same message, before anything is written. The test is a parent folder named `installed` that holds `.records`, so it works without a record |
+
+`remove` of a fork says `the downloaded kim:github-prs 0.3.0 loads again within a few seconds`. If the fork's version is higher, it adds the sentence about facts from Go back. `remove --forget` of a fork also refuses while its download is installed, since they share data.
+
+`fork`, for anything that isn't a download:
+
+| It is | What it says |
+|---|---|
+| Shipped | `git comes with Mozaic; mozaic ext customize git makes your copy` |
+| Yours, a fork included | `github-prs is yours already, in <folder>` |
+| Added from its source | `github-prs was added from its source, so you can change it in <folder>; an update won't take in the author's changes until you move yours aside` |

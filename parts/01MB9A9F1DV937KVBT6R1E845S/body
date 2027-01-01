@@ -1,0 +1,24 @@
+`mozaic ext fork <name> [--yes] [--json]` makes your own copy of a download, with the same package name. Facts, settings, and data are keyed by package, so they carry over.
+
+**Its folder** is `<config>/extensions/<short name>`. If you have that folder already, or a shipped extension is called that, it is `<folder name>-fork`, such as `kim-git-fork`. `remove` and `reset` take a folder with a shipped extension's name to be a copy of it, and the app tells folders apart by name, so the fork can't be `git` or `kim-git`. It prints which folder it used.
+
+1. Refuse if something of yours holds the package, or if both folder names are taken.
+2. Clone the recorded repository with its history into `<cache>/forking/<random>`, and check out the recorded commit. If it isn't there: `commit 1a2b3c4d5e6f isn't in https://github.com/kim/github-prs any more, so it can't be forked`. If the package or version there differs, stop: `commit 1a2b3c4d5e6f holds 0.2.0, not the 0.3.0 you have, so the release wasn't built from it as it is`. For a folder where `panel::is_panel` is true, read them with `panel::installed` from `panel.wit`, since its `wit/` isn't in the repository.
+3. If it has a `Cargo.toml` or `is_panel` is true, check that cargo and wasm-tools are there. If not, stop with the sentence `doctor::unran` gives today, before anything is made in your folder.
+4. Show the repository, commit, and build scripts with `source::shown`, then:
+
+```
+Forking builds this on your Mac, which runs its build scripts.
+From then on Mozaic trusts it as your own code: its tools aren't held back when they change, and its labels are believed.
+The download stays underneath. Updates to it don't change your fork.
+```
+
+5. Ask `Fork github-prs?`. Without a terminal, print `Run mozaic ext fork kim:github-prs --yes to do it.`
+6. Name the remote `upstream`, make a branch `original` at the commit, and a branch `fork` to work on. Record `mozaic.forked = <repo>`, never `mozaic.added`. Add the guide files only where the repository has none, and list them and the built files in `.git/info/exclude`.
+7. Move it into your folder with the `.building` mark, write the workspace, and build.
+
+If the build fails, the fork stays for you to fix and the download keeps running. `--json` prints `{"name": …, "folder": …}` as the last line, for devtools. `name` is the folder's name.
+
+To take in the author's later work, fetch `upstream` and merge. The guide file says so.
+
+**A forked panel isn't swept.** Catalog moves a panel you didn't keep to the Trash after 14 days. `panels::found` now skips a folder whose `.git/config` has a `forked` line, so a forked panel is listed under Yours and stays.

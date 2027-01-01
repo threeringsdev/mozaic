@@ -1,0 +1,1 @@
+- **Inside the extension's folder.** One swap would cover both, but only the allowlist would stop an archive from bringing its own confirmations. Writing the record before the swap is as safe.

@@ -1,0 +1,8 @@
+**The address.** `https://github.com/kim/github-prs`, the same with `.git` or a trailing slash, `git@github.com:kim/github-prs.git`, and `ssh://git@github.com/kim/github-prs` all become the first form. A folder on this Mac that holds both release files works in place of the address, for authors trying a pack and for tests.
+
+Everything goes through `/usr/bin/curl` with `--proto =https --proto-redir =https`. Mozaic reads its output and stops at the size limit.
+
+1. **Find the tag.** With `--rev <tag>`, use it. Otherwise ask for the headers of `<repo>/releases/latest/download/mozaic-extension.json`. GitHub redirects to `/releases/download/<tag>/`, which gives the tag. This skips drafts and prereleases.
+2. **Fetch both files from that tag**, so a release published in between can't mix two versions.
+
+**Exit code 3 means there is no prebuilt release to consider:** the address isn't a GitHub repository, it is a folder without the release files, or GitHub has no such release or file. It says `<address> has no prebuilt release Mozaic can install; without --prebuilt, mozaic ext add builds it from source`. A release that exists but is refused, and a network failure, exit with 2, as every `ext` failure does today, so the app never builds from source because a download failed.

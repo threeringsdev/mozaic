@@ -1,0 +1,30 @@
+`mozaic ext update <name> [--rev <tag>] [--from <folder>] [--expect <sha256>] [--yes] [--json]`
+
+It uses the repository or folder in the record, never another. It stops if the release holds a different package. `--from` is for a download that was added from a folder, and points it at a new one, because each pack goes to its own folder. For any other download it says `kim:github-prs came from GitHub; remove it first to try one from a folder. Its data stays.`
+
+- Same archive digest: `kim:github-prs is up to date at 0.3.0`.
+- Same version, different archive: `release v0.3.0 was changed after you installed it`, then the review.
+- Older version without `--rev`: `the latest release is 0.2.0, older than the 0.3.0 you have; pass --rev v0.2.0 to go back`.
+- Pinned with `--rev`: stays on that tag until `--rev` moves it, as today.
+
+It shows the version change, the compare link, the abilities marked `new:`, and the tool changes from the record. If the version you have can't be read, it shows the whole review with no marks, under `The version you have can't be read, so nothing is marked new.` An update is often what fixes such a version. `--build` does nothing.
+
+Without a terminal it ends with `Run mozaic ext update kim:github-prs --expect <digest> --yes to update it.`, with `--rev` or `--from` when you gave one, and exits with 1.
+
+**The swap**, under `.lock`, after checking that the record is still the one reviewed against and that the staged files match their digests:
+
+1. Copy the live record to `old.json` in the staging folder.
+2. Write the new record. From here, a tool that differs from its record is held back, so a crash can't show your agent an unconfirmed tool.
+3. Exchange `files/` and the live folder in one step with `renamex_np` and `RENAME_SWAP`. On a volume that can't, use two renames. `files/` now holds the old version.
+4. Remove what `.previous` had for it, then move `files/` and `old.json` there.
+
+If step 3 fails, `old.json` goes back as the live record. `.previous` hasn't changed, so you can still go back.
+
+**After a crash**, cleaning finds `old.json` in a staging folder whose lock is free:
+
+- The live files match the live record: the exchange happened, so it finishes step 4.
+- They don't: the exchange didn't happen, so `old.json` becomes the live record again.
+
+If the new version doesn't load, `keep_running` leaves the old one running, and its page says why.
+
+**Go back.** `mozaic ext update <name> --back [--yes]` copies the previous version into a staging folder, checks it against its own record and with `check_folder`, asks `Go back from 0.4.0 to 0.3.0?`, and does the same swap. Running it again returns to 0.4.0. It first says `Facts it recorded at 0.4.0 can't be read by 0.3.0, so it may stop until you update again.` With nothing kept: `there's no earlier kim:github-prs to go back to`.

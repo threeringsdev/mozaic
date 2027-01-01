@@ -1,0 +1,1 @@
+- **Keep it as `origin`.** `git push` would aim at the author's repository, and `ext update` and `list-in-store` would take it for yours.

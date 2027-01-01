@@ -1,0 +1,2 @@
+- **One lock for the whole command.** A question left open in a terminal would block every install in the app.
+- **One lock, taken after the yes, with staging cleaned on every run.** A second command would delete files that are being reviewed.

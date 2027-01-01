@@ -1,0 +1,6 @@
+- **The repository moved.** GitHub redirects the old address. Once a release's JSON names the new one, step 3 refuses: `its release names https://github.com/new/home; add it from there`. For an update, that means removing this one first; its data stays.
+- **A private repository** looks like one with no release. Build it from source instead.
+- **Two packages with one folder name**, such as `a-b:c` and `a:b-c`. The second add is refused: `its folder, a-b-c, is taken by a-b:c`.
+- **Out of range.** Refused before the review, with the compatibility spec's sentence.
+- **You edited a download's files.** They no longer match the record, so `ext update` installs the release again, even at the same version. A tool you changed is held back meanwhile.
+- **The installed folder is unreadable.** No downloads load, the daemon logs one line, and Mozaic starts.

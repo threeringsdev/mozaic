@@ -1,0 +1,14 @@
+Each test for a download is the daemon's: its parent folder is named `installed`.
+
+- **Builds.** `watched::to_rebuild` skips downloads, so no build watch ever starts on one.
+- **Nudges.** `was_added` is true for a download and for a fork, so neither gets the suggestion to list it in the store.
+- **Names.** `checked` accepts `<namespace>:<name>` in `customize`, `allow-reads`, and `fix-stopped`, and in the three update requests the extension updates spec adds: `preview-extension-update`, `build-extension-update`, and `update-extension`. A name with a colon is a download. Every other request still refuses a colon.
+- **Change it.** `make` gains `Making::Fork`, used when `customize` gets a download. It runs `ext fork <name> --yes --json`, takes the name and folder from the last line and not from `Tools::folder(name)`, then records `extension-made` and opens the workspace.
+- **Fix it.** `asked_to_fix` forks first when it is about a download, then asks your agent in the fork. `fix-stopped` gets the full name. `fix-load` gets only the folder's name, because a folder that didn't load has no package in catalog. But `said` is the daemon's whole line, which holds the folder's path, so devtools reads that and takes the package from the folder's WIT with `package_of`.
+- **Read tools.** `follow_folders_once` runs `reads::reported` for each download in catalog's list when its folder is new or its version changed, and drops the line when it is gone. `allowed` reports the folder catalog gives for the name. For a download, `reads.rs` takes the names from the record. `confirmed` is true only when every tool marked `reads` is in `readsConfirmed`, so an update that adds one brings the switch back.
+
+**Adding from the app.**
+
+- `preview` runs `ext add <url> --prebuilt --json` first. On exit code 3 it takes today's steps, so a GitLab, SSH, or local address works as it does now. On any other failure it shows the reason and doesn't build from source.
+- devtools remembers in memory, for each URL, which route you reviewed: source, or prebuilt with its `id`.
+- `add` uses that route, with `--expect <id>` for a prebuilt one. If nothing is remembered, as after a restart, it answers `Check it again first` for both routes. That is new for a source install, so the pull request says so.

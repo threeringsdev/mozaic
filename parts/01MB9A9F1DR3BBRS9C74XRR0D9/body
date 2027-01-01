@@ -1,0 +1,4 @@
+- Checking for updates, notices, the Update button, and offering to install Rust. The extension updates work does those.
+- Moving extensions you already added, and forking one you added from its source.
+- Hosts other than GitHub, private releases, signatures, GitHub attestations, and a sandbox.
+- `mozaic ext catch-up` for forks. The `original` branch leaves room for it.

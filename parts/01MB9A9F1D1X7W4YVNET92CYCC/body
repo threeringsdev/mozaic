@@ -1,0 +1,17 @@
+One function, `package::verify`, runs on every add, update, and pack. Nothing reaches `installed/` until all of it passes.
+
+1. The address is in the form above, or a folder. A tag holds only letters, digits, and `._+/-`, without `..`.
+2. The JSON is at most 256 KiB, and the archive at most 100 MiB. The JSON takes up to 20 seconds and the archive up to 3 minutes, which stays inside devtools' limit of 5 minutes on an answer.
+3. The JSON matches the schema. Its `repo` is the one asked for, ignoring case. For a folder, any `repo` passes on an add, and only the record's on an update.
+4. The archive's size and SHA-256 match.
+5. Entries are read one at a time with `entries().raw(true)`, and Mozaic writes each file itself. Only plain files pass: no links, folders, devices, or extended headers.
+6. Every path is in the table above. Names use ASCII letters, digits, and `._@+-`, don't start with a dot, and don't repeat when case is ignored. This rules out `..`, absolute paths, `.git`, and `.cwasm`.
+7. At most 512 files and 256 MiB unpacked, counted while reading.
+8. The files match the JSON's list exactly: same paths, sizes, and SHA-256.
+9. Package and version agree in the JSON and the WIT, `uses` agrees with `mozaic.toml`, and `optional` with the WIT.
+10. The package isn't shipped and isn't in the `mozaic:` namespace.
+11. `mozaicd::check_folder(paths, folder, compiled)` passes: the daemon's `load_one`, with the compatibility spec's ranges and fit check. It compiles into the staging folder, because opening the real cache deletes files made by another Mozaic version.
+
+Each failure is one sentence: `https://github.com/kim/github-prs's release v0.3.0 can't be installed: <reason>`, such as `it holds lib/x.dylib, which isn't a file an extension may have`.
+
+Then `review()`, `pins::definitions`, and the reads question run as for a source install. None needs Rust.

@@ -1,0 +1,18 @@
+Nearly everything runs without building wasm. An extension that is only `mozaic.toml` and a WIT file loads, packs, and installs. Waits take their limit as a parameter.
+
+- **`extensions.rs`**, with temporary folders as the tests there do now:
+  - Each row of the order table. A download whose package a newer Mozaic ships.
+  - A fork appearing while the download runs, a fork that breaks later, and removing each. `keep_running` with two of yours.
+  - A fork at 0.4.0 that fails to load or is still building, the download at 0.3.0, and an extension pinned to 0.3.0, which loads. When the fork loads, that extension is a problem at a start and keeps running on a reload.
+- **`Core::reload`:** one package gone and another changed in the same reload. A problem is shown once, and again after it clears and returns.
+- **Trust** (`tools.rs`, `labels_tests.rs`, `pins_tests.rs`): a missing or broken record, a missing folder, and a new read tool after an update.
+- **Names:** `kim:git` is a download and you have your own `git`. Each printed command, and each request catalog sends, reaches the download.
+- **Verification:** one bad archive for each rule. Each form of GitHub address. Exit code 3 for a GitLab address, a plain folder, and a release without the files, and 2 for a network failure, using a stand-in for curl.
+- **Locks:** two commands overlap at the question, and both finish. A staging folder with a free lock is removed, and one in use isn't.
+- **Swap:** stop after each step. No unconfirmed tool is offered, cleaning finishes or undoes it, and `--back` still works. The same for a step 3 that fails.
+- **Pack:** the function that takes a built folder, with and without `wit/history`. The cargo arguments for a crate and for a panel. That a panel isn't opened.
+- **Fork:** against a local repository, with `url.<folder>.insteadOf` in a temporary home's `.gitconfig`, and a stand-in for the build as `link_in` has. A panel without Rust leaves no folder. Both folder names. An unkept forked panel isn't swept.
+- **devtools and catalog:** `to_rebuild`; the route for GitLab, SSH, `.git`, and local addresses; `add` after a restart; the reads line after an update; each row of the pages table.
+- **One daemon test (ignored tier), in `your_extensions.rs`:** pack the built `echo` fixture, add it, update it with `--from`, go back, and remove it, with no git, cargo, or wasm-tools on `PATH`. It uses the identity spec's `mozaic_command`, so it has its own data folder. A second checks that devtools' commands name the daemon's own data folder.
+- **Window:** look at the list, a download's page, and both routes of the Add page through `scripts/window`.
+- **By hand:** pack a template and a panel, check that no wasm holds your home folder, and install one real GitHub release.

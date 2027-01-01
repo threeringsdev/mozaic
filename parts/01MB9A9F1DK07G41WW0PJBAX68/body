@@ -1,0 +1,5 @@
+- **Checked:** the files are complete, allowed, and load. **Not checked:** that they came from the named source, or what they do. A digest from the same release shows nothing about who made it. The review and `docs/threat-model.md` say so.
+- **Trust.** An archive can't confirm its own tools, since the record is outside it and the allowlist has no dot files. Downloads count as added everywhere: their tools ask, and their text counts as untrusted.
+- **A fork raises trust.** The command and the app both say so first. An agent can run it through Bash, as it can `ext link` today, so your Bash permission rules are the guard.
+- **Compiled files** (`.cwasm`) are refused, because loading one trusts its contents.
+- **GitHub sees** your address and which extension you fetch. Mozaic sends no token.

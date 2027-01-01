@@ -1,0 +1,3 @@
+Both are new dependencies.
+
+- **`/usr/bin/tar`.** It decides for itself what to do with links and odd paths, so the checks would run after files are on disk.

@@ -1,0 +1,7 @@
+- `extensions::load` (`crates/mozaicd/src/extensions.rs`) reads two folders: the shipped extensions and `<config>/extensions`. Yours replaces a shipped extension with the same package. Two of yours with one package give the problem "both hold …, so only the first loads".
+- The daemon already loads a folder with no source, given `mozaic.toml`, one file in `wit/`, and the built wasm.
+- `mozaic ext add` (`share.rs`) clones, builds, reviews, and moves the clone into `<config>/extensions`. The git config key `mozaic.added` holds the URL, and also marks it as not your own code. `quiet_in` (`tools.rs`), `added` (`mcp/labels.rs`), `held_back` (`reads.rs`), and devtools' `was_added` read it. All but `quiet_in` are in the command line's folder, `crates/mozaicd/src/bin/mozaic/`, or in `extensions/devtools`.
+- devtools runs `mozaic build --watch` on every extension that isn't shipped (`watched::to_rebuild`). A folder with no `Cargo.toml` goes to `data_only` (`build.rs`), which fails or deletes the built wasm.
+- `Core::reload` stops when a loaded package is gone, so no other extension reloads until Mozaic restarts.
+- `reload_extensions` (`server.rs`) shows every problem catalog doesn't take, again on each reload.
+- Built wasm holds the builder's home folder, as in `/Users/<name>/.cargo/…`, from panic messages.

@@ -1,0 +1,47 @@
+An author attaches two files with these names to a GitHub release.
+
+**`mozaic-extension.tar.gz`** holds only:
+
+| Path | Limit |
+|---|---|
+| `mozaic.toml` | required, 1 MiB |
+| `wit/<name>.wit` | exactly one, 1 MiB |
+| `wit/history/*.wit` | 1 MiB each |
+| `folds.wasm`, `reactor.wasm` | 64 MiB each |
+| each `file` named by a `[[script-engine]]` | 64 MiB, must end in `.wasm` |
+| `ABOUT.md`, `LICENSE`, `LICENSE.md`, `LICENSE.txt`, `NOTICE` | 1 MiB each |
+| `screenshots/*.{png,jpg,jpeg,gif,svg}` | 10 MiB each |
+
+**`mozaic-extension.json`**:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "mozaic-extension.json",
+  "type": "object",
+  "required": ["format", "package", "version", "repo", "commit", "uses", "optional", "archive", "files"],
+  "properties": {
+    "format": { "const": 1 },
+    "package": { "type": "string", "pattern": "^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$" },
+    "version": { "type": "string", "description": "The semver in the WIT package line" },
+    "repo": { "type": "string", "pattern": "^https://github\\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$" },
+    "commit": { "type": "string", "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$" },
+    "mozaic": { "type": "string", "description": "The Mozaic that built it; for people to read" },
+    "uses": { "type": "object", "additionalProperties": { "type": "string" }, "description": "A copy of [uses], so an update check needn't fetch the archive" },
+    "optional": { "type": "array", "items": { "type": "string" }, "description": "The packages in uses that the WIT lists in world optional" },
+    "archive": {
+      "type": "object", "required": ["size", "sha256"],
+      "properties": { "size": { "type": "integer" }, "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" } }
+    },
+    "files": {
+      "type": "array", "maxItems": 512,
+      "items": {
+        "type": "object", "required": ["path", "size", "sha256"],
+        "properties": { "path": { "type": "string" }, "size": { "type": "integer" }, "sha256": { "type": "string" } }
+      }
+    }
+  }
+}
+```
+
+Fields a reader doesn't know are ignored. A `format` above 1 stops with `this release was made for a newer Mozaic; update Mozaic first`.

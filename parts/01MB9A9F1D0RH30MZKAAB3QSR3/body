@@ -1,0 +1,2 @@
+- **Always the fork's, by folder.** One broken fork would turn off everything that uses the package.
+- **Both, as for a copy of a shipped extension.** An extension pinned to the download's version would load beside a fork that changed shape.

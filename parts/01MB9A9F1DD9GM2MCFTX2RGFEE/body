@@ -1,0 +1,35 @@
+`mozaic ext add <address> --prebuilt [--rev <tag>] [--expect <sha256>] [--yes] [--json]` verifies, then prints this above today's review:
+
+```
+kim:github-prs 0.3.0, from release v0.3.0 of https://github.com/kim/github-prs
+  Its author built these files. They say they used commit 1a2b3c4d5e6f.
+  Mozaic hasn't checked the files against that source.
+  6 files, 1.4 MB, sha256 <digest>
+```
+
+There is no "Build?" question. At a terminal it asks `Add github-prs?`. Otherwise it ends with `Run mozaic ext add <address> --prebuilt --expect <digest> --yes to add it.` and exits with 1.
+
+**`--expect <sha256>`** refuses an archive that isn't the one reviewed: `github-prs changed after you looked at it: it's at <digest> now, not <digest>; look at it again`.
+
+**`--json`** makes the last line one JSON object in place of the `Run mozaic ext …` line. Everything above it is the review.
+
+```json
+{ "result": "add", "from": null, "to": "0.3.0", "id": "<archive sha256>", "link": null }
+```
+
+| `result` | Means | Exit code |
+|---|---|---|
+| `add`, `update` | Reviewed, waiting for a yes | 1 |
+| `added`, `updated` | Done | 0 |
+| `current` | Nothing newer | 0 |
+
+A failure prints no JSON, and its last line says why. `link` is GitHub's page comparing the two commits, for an update. Without `--prebuilt`, neither flag exists yet; the extension updates work adds them for source installs.
+
+**After the yes**, it takes `.lock` and checks again that nothing holds the package and that the staged files still match their digests. Then it writes the record and renames the staged files into place, in that order, so a loaded download never lacks its record.
+
+It refuses when the package is already there:
+
+- Downloaded: `kim:github-prs is installed already; mozaic ext update kim:github-prs takes in its changes`
+- In your extensions: `github-prs is yours already, in <folder>; to use the download instead, run mozaic ext remove github-prs first. Its data and settings stay.`
+
+Without `--prebuilt`, `mozaic ext add <url>` stays as it is, but also refuses a package installed as a download.

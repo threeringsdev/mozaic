@@ -1,0 +1,2 @@
+- **Leave it as it is.** After one removal, no update would load until a restart.
+- **Unload it live.** Open panels and waiting requests would all need handling.
