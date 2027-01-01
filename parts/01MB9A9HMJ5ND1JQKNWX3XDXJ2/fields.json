@@ -1,1 +1,1 @@
-{"format":"workbook.relic-part-fields","version":1,"fields":{"title":"2. A download is never trusted as your own code"}}
+{"format":"workbook.relic-part-fields","version":1,"fields":{"needs":["1. Downloads load from their own folder"],"title":"2. A download is never trusted as your own code"}}
