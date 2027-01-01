@@ -70,6 +70,7 @@ fn a_staged_version_takes_the_place_of_the_installed_one() {
     let place = Place::ready("0.2.1");
     let (mut window, mut old) = (place.window(), place.daemon());
     place.new_daemon(&json!({ "adds": "written by 0.2.1" }));
+    place.write("undo/log.sqlite-shm", "left by an earlier run");
     let before = before(&place);
 
     let outcome = place.applies();
@@ -166,6 +167,15 @@ fn only_the_version_kept_by_the_update_before_is_deleted() {
     place.write("kept/0.1.0-4/kept.json", "{");
     assert_eq!(place.applies()["kind"], "applied", "{}", place.log());
     assert_eq!(place.kept(), ["0.1.0-2", "0.1.0-3", "0.1.0-4", "0.2.0-0"]);
+}
+
+#[test]
+fn a_window_that_opens_after_the_checks_is_closed_and_opened_again() {
+    let mut place = Place::ready("0.2.1");
+    let mut window = place.applies_while(Place::window);
+    assert_eq!(place.ended()["kind"], "applied", "{}", place.log());
+    assert!(!window.is_running());
+    assert_eq!(place.reopened(), [place.world.app.to_str().unwrap()]);
 }
 
 #[test]

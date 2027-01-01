@@ -9,7 +9,7 @@ use std::process::{Child, Command, Stdio};
 use mozaic_update::{Interruption, PROGRAMS};
 use serde_json::{Value, json};
 
-use crate::common::{Place, app, clone, names_in, until};
+use crate::common::{Place, app, clone, names_in, said, until};
 
 pub const DATA: [&str; 4] = [
     "log.sqlite",
@@ -171,6 +171,17 @@ impl Place {
             pid != 0 && ps(pid, "stat").starts_with('T')
         });
         Paused { place: self, pid }
+    }
+
+    pub fn applies_while<T>(&mut self, happens: impl FnOnce(&Place) -> T) -> T {
+        self.interrupted("quitting", libc::SIGSTOP);
+        let run = self.starting(&["apply", "--now"]).spawn().unwrap();
+        until("the copy", || self.versions().join("helper").exists());
+        let paused = self.paused();
+        let happened = happens(self);
+        paused.goes_on();
+        assert_eq!(said(run).json, json!({ "started": "0.2.1" }));
+        happened
     }
 
     pub fn checkout_is_turned_away(&self) {

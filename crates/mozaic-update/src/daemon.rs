@@ -11,7 +11,7 @@ use semver::Version;
 
 use crate::environment::with_own_environment;
 use crate::problem::Problem;
-use crate::processes::{program_of, resolved, started};
+use crate::processes::{is_running, program_of, resolved, started};
 use crate::releases::is_higher;
 use crate::runs::Started;
 use crate::tools::{in_own_session, ran_within, text};
@@ -101,6 +101,9 @@ fn first_to_mind(world: &World, pids: &[i32]) -> anyhow::Result<Option<Holder>> 
             continue;
         };
         let origin = program_of(pid)?.map_or(Origin::Elsewhere, |program| origin(world, &program));
+        if !is_running(process) {
+            continue;
+        }
         if found.is_none() || origin == Origin::Elsewhere {
             found = Some(Holder { process, origin });
         }
@@ -123,7 +126,7 @@ fn holding(world: &World, file: &Path) -> anyhow::Result<Vec<i32>> {
     lsof.env_clear()
         .args(["-O", "-n", "-P", "-w", "-t", "--"])
         .arg(file);
-    let output = ran_within(&mut lsof, world.limits.stop)?.context("lsof took too long")?;
+    let output = ran_within(&mut lsof, world.limits.check)?.context("lsof took too long")?;
     let this = i32::try_from(std::process::id())?;
     Ok(text(&output.stdout)
         .lines()

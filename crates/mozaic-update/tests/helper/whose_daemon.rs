@@ -2,7 +2,7 @@ use mozaic_update::PROGRAMS;
 use serde_json::json;
 
 use crate::common::{Place, app, clone, until};
-use crate::running::{Running, started};
+use crate::running::{Running, started, with_line};
 
 const ANOTHER: &str =
     "Another Mozaic is running on this data. Stop it with mozaic stop, then try again.";
@@ -70,4 +70,34 @@ fn a_daemon_from_before_the_lock_is_found_by_its_socket() {
     assert_eq!(place.applies()["kind"], "applied", "{}", place.log());
     assert!(!old.is_running());
     assert!(place.world.app.join(PROGRAMS).join("mozaicd").exists());
+}
+
+#[test]
+fn a_newer_daemon_that_starts_after_the_checks_is_left_running_too() {
+    let mut place = Place::ready("0.2.1");
+    let (app, data) = (place.installed(), place.data());
+    place.acts("0.2.2", &json!({ "mozaicd": { "adds": "theirs" } }));
+    let mut newer = place.applies_while(|place| daemon_of_another_app(place, "0.2.2"));
+    let outcome = place.ended();
+    assert_eq!(outcome["kind"], "not-applied", "{}", place.log());
+    assert_eq!(outcome["why"], ANOTHER);
+    assert!(newer.is_running());
+    assert!(place.installed() == app);
+    assert!(place.data() == with_line(&data, "theirs"));
+}
+
+#[test]
+fn a_daemon_of_another_copy_isnt_taken_for_the_new_version() {
+    let mut place = Place::ready("0.2.1");
+    let app = place.installed();
+    place.interrupted("before spawned", libc::SIGSTOP);
+    place.starts(&["apply", "--now"], "0.2.1");
+    let paused = place.paused();
+    let mut other = daemon_of_another_app(&place, "0.2.1");
+    paused.goes_on();
+    let outcome = place.ended();
+    assert_eq!(outcome["kind"], "rolled-back", "{}", place.log());
+    assert_eq!(outcome["why"], "Another Mozaic started on this data.");
+    assert!(other.is_running());
+    assert!(place.installed() == app);
 }
