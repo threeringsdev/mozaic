@@ -1,11 +1,18 @@
 Branch `cli-follows-folder-choice`, stacked on story 2.
 
-**Tests first:** `fixtures/checkout-folders.json`, with every case the spec's Testing section names, each listing the resolvers it covers and its input and answer. Cases for the rule come in story 5; here a missing file answers `shared`. Unit tests in `folders.rs` read the file with `include_str!`.
+**Tests first:** `fixtures/checkout-folders.json`, with every case the spec's Testing section names, each listing the resolvers it covers and its input and answer. Cases for the rule come in story 5; here a missing or garbage file answers `shared`. Unit tests in `folders.rs` read the file with `include_str!`.
+
+Each case has `name`, `resolvers` (`window`, `cli`, or both), `input` and `answer`. `input` has `env`, `home`, `packaged`, `choice` and `found`, as in the spec's resolver, except that `choice` is the file's text or null, so each side's parsing is tested too. `answer` has what `resolveFolders` returns; the command line checks only `kind`, `data`, `config` and `cache`. Write the window's cases now too, since story 4 reads them.
+
+Also first:
+
+- In `folders.rs`, a shell's holder socket under `/Users/someone.with-a-long-name/Library/Application Support/Mozaic Dev` is under 104 bytes, as the test in `paths.rs` does for Mozaic.
+- In agent, a pure function that makes the agent's environment from the provider's variables and the four values: it adds all four, the provider's own win, and it never adds `MOZAIC_SOCKET`.
 
 **Code**
 
 - `crates/mozaicd/src/bin/mozaic/folders.rs`: a pure `resolve(input) -> Folders` and a thin `paths()` that reads the environment, the choice file and the executable's real path.
 - Replace each `Paths::from_env()` under `src/bin/mozaic/`. End with `grep -rn "Paths::from_env" crates/mozaicd/src/bin/mozaic` showing only `folders.rs`.
-- `extensions/agent/src/session.rs`, `launch`: the four variables, never inside a container, and the provider's own win.
+- `extensions/agent/src/session.rs`, `launch`: that function's answer is the `env` of `here`. The command inside a container keeps its empty one.
 
-**Check:** `cargo test -p mozaicd --bin mozaic`, agent's tests with the replay ones, and the `daemon` tests.
+**Check:** `cargo test -p mozaicd --bin mozaic`, then `scripts/build-wasm`, which the next two load, `cargo nextest run -p agent-extension --run-ignored all`, and the `daemon` tests.

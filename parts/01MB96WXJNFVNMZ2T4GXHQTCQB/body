@@ -2,13 +2,31 @@ The design is the spec of the same name. This plan gives the order, the files, t
 
 For every story:
 
-- Work in a worktree from `scripts/worktree new <branch>`. A story that depends on nothing is cut from `upstream/main`; a stacked one from the branch it needs.
+- Work in a worktree from `scripts/worktree new <branch> --at <ref>`. A story that depends on nothing is cut with `--at upstream/main`; a stacked one with `--at` the branch it needs. Without `--at` the branch starts from the fork's `main`, which has commits upstream doesn't.
 - Write the failing test, see it fail, write the code, see it pass. No code comments. Follow the neighbouring files.
 - Changes are additive: a person who changes nothing sees what they see today, except where the spec says otherwise.
 - Run the tier from `CLAUDE.md`, once, at the end. Use `scripts/heavy` for cargo and `scripts/build-wasm`.
 - No D numbers, no `CHANGELOG.md` line, no What's new entry. Wording and looks the spec lists as open are named in the pull request with options and a recommendation.
 - One commit per pull request where that reads well: a short title, then a paragraph saying what changed and why.
 
-One upstream issue covers the three changes to the daemon's source (the version constants, the lock, and the header). Open it before story 1 and name it in those pull requests.
+One upstream issue covers the three changes to the daemon's source (the version constants, the lock, and the header). It must exist before story 1 starts. If nobody gave you its number, ask the person you work with to open it; don't open it yourself. Name it in those pull requests.
+
+**Checks by hand never touch your own Mozaic.** Every one runs in a temporary home, with what a Mozaic terminal or agent adds taken out:
+
+```sh
+mkdir -p /tmp/mz-home
+apart() {
+  env -u MOZAIC_DATA_DIR -u MOZAIC_CONFIG_DIR -u MOZAIC_CACHE_DIR -u MOZAIC_SOCKET \
+    -u MOZAIC_BIN -u MOZAIC_TERMINAL -u MOZAIC_TEST_WINDOW HOME=/tmp/mz-home "$@"
+}
+```
+
+- Changing `HOME` alone isn't enough: a folder variable from a Mozaic terminal points at your real folders, and under another home it counts as one you set.
+- Keep the home's path short. A socket path over 104 bytes doesn't work, and the usual `$TMPDIR` is too long.
+- Build first with your own home, then start the checkout's app with `apart bun run start` in `app/`, and a packaged one by its program, `apart <folder>/Mozaic.app/Contents/MacOS/Mozaic`. Never use `open` or Finder to start it: both ignore `HOME`.
+- Quitting the window leaves the daemon running. End with `apart <folder of that mozaicd>/mozaic stop`, then remove the home.
+- Never run `scripts/deploy` as a check. It stops and replaces a real daemon.
 
 Stories 1, 2 and 6 need nothing and can be built at the same time. 3, 4 and 5 follow 2. 7 follows 6. 8 follows 1 and 7.
+
+The two stacks (2 to 5, and 6 to 8) both change `daemon.ts`, `main.ts`, `testWindow.test.ts` and `deploy.ts`. Whichever lands second is rebased on the first. After both, every daemon start, each retry after an exit with 75 included, and every `mozaic` a launcher runs gets the child environment from story 4.

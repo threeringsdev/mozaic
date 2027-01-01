@@ -1,7 +1,9 @@
 Branch `window-follows-folder-choice`, stacked on story 3.
 
-**Tests first:** `app/test/identity.test.ts` over the same fixture, plus `childEnv`; `app/test/identityFiles.test.ts` for reading; the flagged window in `testWindow.test.ts`.
+**Tests first:** `app/test/identity.test.ts` over the same fixture, plus `childEnv` and resolving again from the original environment after the choice changed; `app/test/identityFiles.test.ts` for reading; the flagged window in `testWindow.test.ts`. The `place` test in `daemon.test.ts` changes to pass resolved folders.
 
-**Code:** `identity.ts`, `identityFiles.ts` (reading only; `record` is always null until story 5), `main.ts` in the spec's order, `daemon.ts`, `daemonBuild.ts`, `scripts/app`, `scripts/identity.ts`, `scripts/deploy.ts`, `scripts/deployYours.ts`. Keep `place`'s result the same shape.
+`settleFolders` takes the home from `env.HOME`, and from `os.homedir()` only when that is unset. The tests pass a temporary `HOME` in `env`. With `os.homedir()` alone they would read, and from story 5 write, your real `~/.config/mozaic`.
 
-**Check:** the window tier, then `scripts/window` with a steps file that opens the window and reads its title. By hand, with a temporary home: the file says `separate`, and the folders, the bundle's name and the title are Mozaic Dev's.
+**Code:** `identity.ts`, `identityFiles.ts` (reading only; `record` is always null until story 5), `main.ts` in the spec's order, `daemon.ts`, `daemonBuild.ts`, `scripts/app`, `scripts/identity.ts`, `scripts/deploy.ts`, `scripts/deployYours.ts`. Keep `place`'s result the same shape. In `scripts/deploy.ts`, the child environment goes to `startDaemon`, `stopDaemon`, `askClaudes`, `reportDeploy`, `clickedDeployNow` and, through `deployYours.ts`, `buildYours`. Add `scripts/identity.ts` to `include` in the root `tsconfig.json`; nothing imports it, so it wouldn't be typechecked otherwise.
+
+**Check:** the window tier, then `scripts/window` with a steps file that only opens the window, to see that a test window still starts. Its page's title can't show the window's: the page always says "Mozaic". By hand, with `separate` in `/tmp/mz-home/.config/mozaic/checkout-folders`: the data, config, cache and log folders, the bundle's `CFBundleName`, and the name in the app's menu and the Window menu are Mozaic Dev's. With no file, all are Mozaic's, as today.

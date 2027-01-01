@@ -2,10 +2,11 @@ Branch `one-daemon-per-folder`, from `upstream/main`.
 
 **Tests first**
 
-- Rust, calling `serve` on a temporary folder with empty `builtins`: a taken lock refuses, and `log.sqlite` doesn't exist afterwards; a freed lock lets the next one in; the socket-answers refusal is the same error.
+- Rust, in `crates/mozaicd/tests/daemon/daemon.rs` and not `#[ignore]`, calling `serve` on a temporary folder with an empty `builtins` folder (`Paths::under` names the repository's built ones, so replace it): a taken lock refuses, and `log.sqlite` doesn't exist afterwards; a freed lock lets the next one in; the socket-answers refusal is the same error, `AlreadyRunning`, found with `downcast_ref`.
+- Rust, running `CARGO_BIN_EXE_mozaicd` while the test holds the lock: exit code 75 and the spec's sentence. Launchers depend on the code, and a test of `serve` alone can't see it. Set `HOME`, the three folder variables and `MOZAIC_BUILTINS` to temporary folders on the command, and remove `MOZAIC_SOCKET`.
 - `daemon.test.ts`, with the time between starts as a parameter: the four rows of the spec's table, 75 while the other is starting, 75 while the other is stopping, and two `ensureDaemon` calls at once. The fake daemon is a small script, as in the file today.
-- `deployDaemon.test.ts`: an exit with 75 doesn't end the wait.
+- `deployDaemon.test.ts`: an exit with 75 doesn't end the wait, and any other code or a signal does. Today `exited` is made inside `deploy.ts`, where no test reaches it, so move the decision into a pure function in `deployDaemon.ts` that takes the exit code and the signal.
 
-**Code:** the lock in `server.rs`, before `prepare` looks at the socket but after it makes the folder, so split `prepare` if needed; a public `AlreadyRunning`; `main.rs` maps it to exit code 75; `start` in `daemon.ts`; `exited` in `deployDaemon.ts` and its caller in `deploy.ts`.
+**Code:** the lock in `server.rs`, before `prepare` looks at the socket but after it makes the folder, so split `prepare` if needed; a public `AlreadyRunning`; `main.rs` maps it to exit code 75; `start` in `daemon.ts`; the function in `deployDaemon.ts`, and `exited` in `deploy.ts` calling it.
 
-**Check:** the `daemon` tests, the window tier. By hand: start `mozaicd` twice on one temporary folder.
+**Check:** the `daemon` tests, the window tier. By hand: `apart target/debug/mozaicd` twice; the second exits with 75. Don't run it through `scripts/heavy`, which reads 75 as a busy slot and would start it again forever.

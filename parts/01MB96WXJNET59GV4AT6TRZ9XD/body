@@ -2,6 +2,6 @@ Branch `slow-first-start`, stacked on story 6.
 
 **Tests first:** `app/test/startingWindow.test.ts` with a fake window and clock, for each case the spec lists; the limits in `testWindow.test.ts`.
 
-**Code:** `startingWindow.ts`, `starting.html` copied by `app/scripts/build.ts`, the two limits in `ensureDaemon`, and the order of opening and closing in `main.ts`. The words come in as input, so the updater can reuse the window.
+**Code:** `startingWindow.ts`, `starting.html` copied by `app/scripts/build.ts`, the two limits in `ensureDaemon`, and the order of opening and closing in `main.ts`. The words come in as input, so the updater can reuse the window. Its title is `app.name`, which story 4 sets, so it is right whichever lands first.
 
-**Check:** the window tier. By hand, with a `MOZAIC_DAEMON` script that waits 15 seconds: the small window appears at 10 seconds and goes when the real one opens, in light and dark. Put both pictures in the pull request.
+**Check:** the window tier. By hand, in the temporary home, with `MOZAIC_DAEMON` naming a script that waits 15 seconds and then does `exec <worktree>/target/debug/mozaicd`: the small window appears at 10 seconds and goes when the real one opens, in light and dark. Closing it quits the app, and opening Mozaic again shows the real window once a daemon answers, with one `mozaicd` left on that folder. Put both pictures in the pull request.

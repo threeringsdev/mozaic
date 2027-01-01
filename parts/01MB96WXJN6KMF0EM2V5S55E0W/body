@@ -4,14 +4,20 @@ Branch `mozaic-knows-its-version`, from `upstream/main`.
 
 - `app/test/version.test.ts`: `parseVersion` accepts `0.2.0`, `0.2.0-rc.1`, `0.2.0+abc`, `0.2.0-rc.1+abc`, and refuses `v0.2.0`, `0.2`, `01.2.0`, `""`, `1.0.0-01`, `1.0.0-`, `1.0.0+`, and 257 characters.
 - `app/test/packageVersion.test.ts`: `packageVersion({ asked, app, commit })` for asked set, undefined, empty, garbage (throws the spec's sentence), already with `+`, and no commit.
-- A unit test in `crates/mozaicd/src/lib.rs`'s neighbourhood that `VERSION` is `RELEASE` when it is set and the crate's version when it isn't.
+- A unit test in `crates/mozaicd/src/lib.rs`. `option_env!` is fixed when the crate is compiled, so a test of `VERSION` alone only ever sees one case. Make `VERSION` with a small private `const fn` that takes the `Option<&'static str>`, and test it with `Some` and with `None`.
 
 **Code**
 
 - `crates/mozaicd/src/lib.rs`: the two constants from the spec. Nothing in the daemon uses them yet; they are `pub`, so nothing warns.
 - `app/src/main/version.ts`: `parseVersion` and `OWN_VERSION`, read from a `define` named `process.env.MOZAIC_VERSION` that `app/scripts/build.ts` sets for `main/main.ts` only.
-- `scripts/packageVersion.ts`: the pure function, and a main part that reads the environment, `app/package.json` and `git rev-parse --short=12 HEAD`, and prints the answer.
+- `scripts/packageVersion.ts`: the pure function, and a main part, under `if (import.meta.main)` so the test can import the file, that reads the environment, `app/package.json` and `git rev-parse --short=12 HEAD`, and prints the answer.
 - `scripts/package`: as the spec's table. Read the version and unset the variable before the first `cargo build`, so a bad version fails at once and the debug build never sees it. The check of `CFBundleShortVersionString` uses `plutil -extract CFBundleShortVersionString raw` on the built app.
 - `docs/reference.md`: the `scripts/package` row says `MOZAIC_VERSION`, and what happens without it.
 
-**Check:** the window tier, and `cargo test -p mozaicd --lib`. Then one real `MOZAIC_VERSION=0.2.0-rc.1 scripts/package`, unsigned: the DMG's name, the app's version, and `strings` on the packaged `mozaicd` all say so, and `MOZAIC_VERSION=banana scripts/package` stops before building.
+**Check:** the window tier, and `cargo test -p mozaicd --lib`. Then `MOZAIC_VERSION=banana scripts/package` stops before building, and one real, unsigned build works:
+
+```sh
+CARGO_TARGET_DIR="$PWD/target" CSC_IDENTITY_AUTO_DISCOVERY=false MOZAIC_VERSION=0.2.0-rc.1 scripts/heavy scripts/package
+```
+
+`CARGO_TARGET_DIR` is needed in a worktree: `scripts/heavy` otherwise points cargo at another folder, and the script copies from `target/release`. The DMG's name and the app's `CFBundleShortVersionString` say `0.2.0-rc.1`. Nothing uses `VERSION` or `OWN_VERSION` yet, so neither is in a built file, and `strings` finds nothing. Check what the compiler was given instead: `grep -h env-dep:MOZAIC_VERSION target/release/deps/mozaicd-*.d` shows the version with its commit, and the same under `target/debug/deps` shows no value. Do this last: it replaces the worktree's links in `target/debug`, which the daemon tests read.
