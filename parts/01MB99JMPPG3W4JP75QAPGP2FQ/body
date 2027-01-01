@@ -1,0 +1,21 @@
+Branch `built-files-are-checked`, from `upstream/main`.
+
+Needs: nothing
+
+**Fixtures first:** `fixtures/components/fold.wat` and `reactor.wat`, the smallest components that fit each world. Make them once with `wasm-tools component embed --dummy` and `component new -t`, the reactor's from a copy of its WIT without `import host`, which keeps it short. Commit the text. Their functions trap when called.
+
+**Tests first**
+
+- Unit tests in `crates/mozaic-host/src/cache.rs`: both fixtures install. `(component)` is refused as a fold and as a reactor, and so is a reactor that imports a host function with a wrong type. Check that the reason names that import: a small component without exports is refused anyway, so the refusal alone proves nothing. Each is refused again when its compiled file is already there; the test writes that through the private compile step.
+- `crates/mozaic-host/tests/held.rs`: the two WIT files against `tests/held/`. Compare through `wit-parser`, a new dev-dependency, so comments may change. In `reactor.wit`, `interface host` may also have more functions; nothing else may differ.
+- `extensions.rs`: with a misfit in your copy of a shipped package, the shipped one loads and the line is there.
+- Catalog's `problems.rs`: both lines read as the spec's sentence, also when the reason contains `wasm`.
+
+**Code**
+
+- `cache.rs`: split compiling from checking in `install_checked`. Remember what fits by kind and hash.
+- `reactors.rs`: the linker set-up in `Reactors::start` becomes a function the check also calls. `loaded.rs` gets the check for folds.
+- `load_one` in `extensions.rs` adds the two contexts. In catalog's `REASONS`, the new marker goes first, or an older one matches.
+- Two tests in `crates/mozaic-host/tests/loaded.rs` and one in `src/bin/mozaic/storage.rs` install `(component)`, which no longer fits. Move them to `fold.wat`.
+
+**Check:** `scripts/heavy cargo nextest run -p mozaic-host -p mozaicd -p catalog-extension`, then the `daemon` tests, which prove every real extension fits, and `scripts/heavy cargo nextest run -p mozaic-host --run-ignored all`.

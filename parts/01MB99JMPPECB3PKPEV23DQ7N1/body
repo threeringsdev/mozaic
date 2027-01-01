@@ -1,0 +1,21 @@
+Branch `records-accept-unknown-fields`, from `upstream/main`.
+
+Needs: nothing
+
+**Tests first**
+
+- `crates/mozaic-witgen/tests/encoding.rs`: a generated record and a variant read an unknown key; a query's argument record refuses one. An unset option is left out, also through an alias. Options in a list, a tuple, and a variant's `value` still write `null`.
+- `tests/validate.rs` there: what a newer shape writes with its new option unset passes the older shape's `Validator`. With a value, it is refused as an unknown key.
+- `tests/fixtures/invalid.json`: "extra record field" and "extra key on a value variant" gain `serdeAccepts`.
+- `packages/wit-json/test/encoding.test.ts`: the identical re-encoding ignores null keys.
+- `crates/mozaic-wit-json/src/lib.rs`: `Event` and `WitResult` read an extra key. `an_envelope_with_an_unknown_key_is_refused` says the opposite today, so it is turned around.
+
+**Code**
+
+- The attributes in `crates/mozaic-wit-json/src/lib.rs`.
+- `crates/mozaic-witgen/src/lib.rs`: `record` takes whether it is strict, and only `emit_call` says yes. It adds `skip_serializing_if` where `is_option` is true, for argument records too. The variant and flags arms of `emit` lose `deny_unknown_fields`.
+- Goldens, with `UPDATE_GOLDEN=1 scripts/heavy cargo test -p mozaic-witgen`. A changed TypeScript file is a mistake.
+- The note about building your own extensions once, in `docs/extensions/reference.md` and the pull request.
+- The spec's search for code that tests whether a key is present, in `app/src` and the extensions.
+
+**Check:** the window tier, and `scripts/heavy scripts/wit-json-contract`. Every package writes differently now, so run `scripts/heavy scripts/build-wasm` and `scripts/heavy cargo nextest run --workspace` once; the push runs the ignored tests. Look at a terminal, Extensions, and Settings with `scripts/window`.

@@ -1,0 +1,15 @@
+Branch `app-says-turned-off`, stacked on story 5.
+
+Needs: Version ranges against what is running
+
+**Tests first**
+
+- `problems.rs`: the three kinds, with a package whose name contains `wasm`. A bad range stays "didn't load".
+- `page.rs`, beside `queue_didnt_load`: title, badge and banner for each kind, no "The version that loaded before" line, and What it uses for an optional package at another version and for a missing one.
+- The page's subtitle, which says `Yours, didn't load` today, follows the badge: `Yours, turned off` or `Yours, turning off`. The spec doesn't name it, so list it with the other words in the pull request.
+- `inbox.rs`: each title, and the item raised again when the kind changes.
+- `customizing.rs` in devtools: the added sentence, only for these kinds.
+
+**Code:** `plain`, `read_line` and `Unloaded::title` in `problems.rs`; `unloaded_entry`, `unloaded_banner`, `unloaded_page` and `using` in `page.rs`, where `using` now needs the known extensions to find the installed version; `fixed_load` in devtools.
+
+**Check:** `scripts/heavy scripts/build-wasm`, then `scripts/heavy cargo nextest run -p catalog-extension -p devtools-extension --run-ignored all`. Then `scripts/window` with steps that write small extensions into the profile's `config/extensions`: one out of range, a copy of a shipped package out of range, and one whose provider's version rises while the window is open. Put the three pages, light and dark, and an Inbox item in the pull request. The item is raised only after 30 seconds in which no agent works, so the steps wait for it.

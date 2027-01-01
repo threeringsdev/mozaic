@@ -1,0 +1,27 @@
+Branch `failed-start-stays-alone`, stacked on story 2. The spec has it depend on nothing; it is stacked for `reactor.wat`.
+
+Needs: Built files are checked against this Mozaic
+
+**Tests first**
+
+- `crates/mozaicd/src/core_tests.rs`, included as `dependents.rs` includes its tests, and not `#[ignore]`. It opens a `Core` in a temporary folder with a `Wiring` that does nothing, as `Rig::try_new` in `crates/mozaic-test/src/lib.rs` does. Replace `builtins` too, since `Paths::under` names the repository's built ones. Never set the environment: until then no reactor gets a message, so the fixture never traps, and `Started` shows that one runs. A file where the extension's data folder goes makes a start fail; a line added to its `.wat` makes a new build.
+  - At a start: `open` succeeds, the failure is in `Notices`, and another extension runs.
+  - On a reload, for yours and for a shipped one: the old entry is listed, the line is in `Core::problems` and `Reloaded.problems`, the package isn't in `packages`, and the next reload tries again.
+  - A new extension that fails on a reload is reported as at a start.
+  - The wait for an install is a function that takes the reply, so it can be tested with `mozaic_reply::channel` and `#[tokio::test(start_paused = true)]`, with no real waiting. No reply: it fails with the spec's sentence and the flag is set. The host set the flag first and replies after 11 seconds: it succeeds.
+- `crates/mozaic-host/tests/reactors.rs`, with `reactor.wat`: an install given up before it ran never runs, and the one it would replace stays. `Started` comes before the notice of a crash in the first message, which the fixture's trap gives. A reload sends no `Started`. These aren't `#[ignore]`, so they need a smaller rig: `Rig::after` installs the built terminal and echo.
+- The ignored tests in that file change too. `Rig::after` takes the `Started` of its first install, or every test that reads `next_notice` gets it instead. `Rig::reload` gives its copy of the spec a new flag; a copied spec shares the old one, which is already set.
+- `server.rs`: the window hears nothing about `Started`.
+- Catalog: the two sentences, also when the reason contains `wasm` or `ran out of fuel`, and in `inbox.rs`, what it takes back from attention after a restart: an item that still applies isn't raised twice, one that doesn't is cleared, another source's is left alone.
+- `tests/daemon/reactors.rs`, ignored: the spec's two `echo` cases, with `start_with_echo` and `rebuild_reactor`. Link the built catalog in, as `an_extension_that_stops_for_good_is_noted_to_catalog` does. For the reload, copy `echo` to `config/extensions/echo` in the test's folder and not to `builtins`: a shipped extension's line never reaches catalog's `load-problems`. The data folder is `paths.extension_data("fixture:echo")`.
+
+**Code**
+
+- `core.rs`: failures go into a new field of `Notices`. Split `apply`, so one extension's folds can be installed. When an old entry goes back, run `choose` again, or the old build keeps the new one's settings.
+- The timeout flag is one `AtomicBool` that the host and `Core` each `swap`; the first wins. If `Core` times out second, it waits for the reply. A flag that is only read leaves a gap between the two. The host swaps after `start` and before `running.insert`.
+- `Reactors::install` sends `Started`; `tell_catalog` in `server.rs` handles it. Failures from a start or a reload go the way `forward_reactors` sends notices.
+- `Rig::try_new` drops `Notices` today. Make it fail when a reactor couldn't start, as it does now.
+- In catalog's `REASONS` and `STOP_REASONS`, the new markers go first.
+- `inbox.rs` is filled from `restarted` in `reactor.rs`, before its early return. A signal doesn't hold the daemon's line, so compare key, title and actions. Fill the load problems from `load-problems` too: after a crash no `extensions-loaded` comes, and an empty list would clear every item.
+
+**Check:** `scripts/heavy cargo nextest run -p mozaic-host -p mozaicd -p mozaic-test -p catalog-extension`, then the `daemon` tests, and `scripts/heavy cargo nextest run -p mozaic-host --run-ignored all`. By hand with `apart`: before the first start, put a file at `extensions/mozaic-git` in the temporary home's data folder, `/tmp/mz-home/Library/Application Support/Mozaic`, and start Mozaic. Git's stopped line shows, and its Inbox item comes after 30 quiet seconds. Remove the file and restart the daemon; both are gone.

@@ -1,0 +1,20 @@
+Branch `patch-when-you-only-add`, stacked on story 1.
+
+Needs: Records that accept fields they don't know
+
+**Tests first**
+
+- `crates/mozaic-witgen/tests/lints.rs`: `breaking` for each kind of change, a removed named type, and an added optional field at the top, nested, and in a list.
+- `tests/history.rs` there: a reply that only gained optional fields is allowed, and `changing_a_reply_is_refused` stays. A stub fills an added option with `None`.
+- `bump.rs`: each row of the spec's table, as a pure function, since `bump_in` reads the real config folder; and `unchanged_since` with 0.9.0 beside 0.13.0.
+- `tests/daemon/your_extensions.rs`, beside the other bump tests, which build nothing: an added optional field gives a patch; break the shape, bump again, and it is raised; the same with `--to`.
+- `lint.rs`: the patch that isn't one.
+
+**Code**
+
+- `validate.rs`: a comparison beside `same_encoding` that allows added optional fields, for `lints::breaking` and `history::upcasts`.
+- `history.rs`: `fields_of` and `stub` need to know which fields are options.
+- `bump_in` in `bump.rs`: look for a patch that stopped being one before the first call to `stubbed`, which otherwise adds stubs and returns. From 1.0 on, raise to the next major, as the table's last row does.
+- `unbumped` in `lint.rs`, the bump row of `docs/reference.md`, and the paragraph on bump in `docs/extensions/reference.md`, which says the minor always goes up.
+
+**Check:** `scripts/heavy cargo nextest run -p mozaic-witgen -p mozaicd`.

@@ -1,0 +1,18 @@
+Branch `ranges-against-running`, stacked on story 4, with story 3 merged in.
+
+Needs: Version ranges while reading WIT; An extension that can't start no longer stops Mozaic
+
+**Tests first**
+
+- `extensions.rs`, with a helper that writes a folder from a package, version, WIT and ranges, and no wasm: every case the spec's "Testing" lists for this file, and a chain on a reload, where nothing may leave the list.
+- `core_tests.rs`: the spec's `Core::reload` case, and the reload after it.
+- `same_as`, for a different version stamped on another package's fact.
+- The daemon's log line for an optional package out of range, from a pure function: the spec's words, none in range, and none for a package that isn't there.
+
+**Code**
+
+- Witgen: `wit_sources(dirs)` and `WitPackage::load_among(path, sources)`. `load_beside` calls both.
+- `extensions.rs`: `WitSource`, `shadowed`, `out_of_range`, and `settle`. It loads extensions again, so it needs the cache, the kit, the release and the shared sources: keep them in one private struct that `load` makes.
+- `core.rs`: `open` and `reload` call `settle`. The refusal of a gone package stays after it. Both print the log line for each optional package out of range. It isn't a problem line, so it never goes into `problems`.
+
+**Check:** as story 4's commands. By hand with `apart`, with two small extensions without wasm: raise the provider past the dependent's range while Mozaic runs, restart, then lower it again. Each time, the Extensions page matches the spec's "What turned off means".

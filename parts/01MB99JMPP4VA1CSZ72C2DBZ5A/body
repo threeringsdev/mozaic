@@ -1,0 +1,18 @@
+Branch `lint-understands-ranges`, stacked on story 4.
+
+Needs: Version ranges while reading WIT
+
+**Tests first**
+
+- `lint.rs`: the finding for a required and an optional package, at its line in `mozaic.toml`, and none in range. A version only `wit/history` holds isn't installed.
+- `tests/lints.rs` in witgen: `stale_pins` skips a package with a range.
+- `dependents_tests.rs`: out of range, and in range with and without naming what changed; neither range nor pin is edited. Ranges outside the checkout are listed.
+
+**Code**
+
+- `lint` in `lint.rs` loads the WIT first, and after story 4 that stops when a required package is out of range. Turn that `OutOfRange` into the finding, or the person gets an error with no line.
+- `stale_pins` in `lints.rs`.
+- `follow` and `elsewhere` in `dependents.rs`, reading ranges through `uses.rs`. `accepts` stays for pins.
+- The same two places in the docs as story 7, for what bump does with a range.
+
+**Check:** `scripts/heavy cargo nextest run -p mozaic-witgen -p mozaicd`, then `target/debug/mozaic lint extensions/agent` in the worktree finds nothing that `main`'s doesn't. A bare `mozaic` is the installed one.

@@ -1,0 +1,9 @@
+The design is the spec of the same name, and it wins where the two disagree. Work by the rules in "How to work from this plan" of "Separate development builds and the window's version check (plan)", including `apart` and its temporary home. What differs:
+
+- Every story goes upstream.
+- Three issues must exist first: for story 2, for story 3, and one shared by 4 and 5. If nobody gave you the number, ask.
+- Most tests need no built wasm. A folder with a `mozaic.toml` and a WIT file loads as it is, as `a_stale_copy_of_a_shipped_package_is_a_problem_and_the_shipped_ones_using_it_still_load` in `extensions.rs` shows. Where a component is needed, copy a `.wat` file from story 2 to `folds.wasm` or `reactor.wasm`; the cache compiles text as it is.
+- "The `daemon` tests" means `scripts/heavy scripts/build-wasm`, then `scripts/heavy cargo nextest run -p mozaicd --test daemon --run-ignored all`.
+- A test that runs git removes every `GIT_` variable, as `git_init` in `dependents_tests.rs` does.
+
+Stories 1, 2 and 4 can be built at the same time. Stories 7 and 8 both change `lint.rs` and `lints.rs`; the second to land is rebased. The identity plan's stories 2 and 3 change the same command line files and daemon tests.

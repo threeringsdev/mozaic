@@ -1,0 +1,25 @@
+Branch `version-ranges-in-wit`, from `mozaic-knows-its-version`, or `upstream/main` once that is merged.
+
+Needs: Mozaic knows its own version
+
+**Tests first**
+
+- Unit tests in `crates/mozaic-witgen/src/uses.rs`: the ranges, keys and prereleases of the spec's "The [uses] table", and its sentences. Versions are shown without build metadata.
+- `crates/mozaic-witgen/tests/packages.rs`: the spec's cases, the newest in range, no range as today, and `resolved`.
+- `extensions.rs`: an extension out of range is a problem line in the daemon's words, and a shipped one and another of yours load beside it. The two `mozaic` key cases.
+
+**Code**
+
+- `uses.rs`, public. `OutOfRange` holds the key, the range as written, and the version found, so the daemon can say `running` where a build says `installed`.
+- `depends::settled` takes ranges. `WitPackage::loaded` passes the package's own, and each neighbour its own with the spec's softer last step.
+- `settings.rs`: `Manifest.uses`, with a default. `extensions.rs`: `load` and `load_one` take the release; `Core` passes `crate::RELEASE`.
+- `docs/extensions/reference.md`: `[uses]`, and the three things lint doesn't check.
+
+**Check:** `scripts/heavy cargo nextest run -p mozaic-witgen -p mozaicd`, then the `daemon` tests. By hand, give a new extension in the temporary home a range nothing meets, and build it with this worktree's `mozaic`. Cargo finds its toolchain through `HOME`, so name the real folders:
+
+```sh
+apart env CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}" RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" \
+  scripts/heavy target/debug/mozaic build /tmp/mz-home/.config/mozaic/extensions/<name>
+```
+
+Make it the same way, with `ext new <name>` in place of `build` and the folder. A crate stops in its build script, so see that the sentence is readable in cargo's output.
