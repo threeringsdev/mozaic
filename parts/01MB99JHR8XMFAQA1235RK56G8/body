@@ -1,0 +1,20 @@
+Most of this needs no built wasm and no waiting.
+
+- **`crates/mozaic-witgen`:** ranges in `tests/packages.rs` (in, out, optional, exact pin from history, bad range), and a neighbour whose range can't be met or read, which still loads beside its user. Prereleases. `breaking` for each kind of change, grown replies, and stubs.
+- **Tolerant records:** a generated type reads a record with an unknown key. One with an unset option passes the validator of an older WIT that lacks the field. Goldens change. In `invalid.json`, extra-key cases on records and variants become `serdeAccepts`. `fixture.json` loses its nulls, so the window test that re-encodes it identically must ignore them.
+- **`extensions.rs`**, with temporary folders and no wasm, as the tests there do now:
+  - Off at a start, and a chain of two.
+  - An extension with no range beside a required provider that didn't load still loads.
+  - A shipped extension and an unrelated one of yours both load beside one that is out of range.
+  - Coming back, and falling back to the shipped copy at a start and on a reload.
+  - A provider in `before` at 0.14 whose folder holds a broken 0.15: its dependent stays on, resolved to 0.14.
+  - Loading again to match the running version.
+  - Mozaic's version checked before an unknown manifest field, with the release passed in, and skipped when there is none.
+- **`Core::reload`**, not only `load`: a provider moves out of a dependent's range, its new build is applied, the dependent keeps running, and the line is in `problems`. The next reload does the same.
+- **`crates/mozaic-host`:** small components written as WAT, one with a wrong import type and one with no exports, are refused, also when already compiled. The two held WIT files match. An install whose flag is set never runs.
+- **Daemon tests (ignored tier)**, with the `echo` fixture already built there. To make a start fail, put a file where its data folder goes; to change its reactor's hash, append an empty custom section.
+  - It can't start: the daemon is up and the line shows. Remove the file and restart: the line is gone.
+  - Its new build can't start on a reload: the old one answers, and catalog's `load-problems` has the line.
+- **`bump.rs`:** each row of the table, and bump, then break, then bump again. `lint.rs` and `dependents.rs`: each message above.
+- **catalog:** each kind of line, the optional words, and the Inbox after a restart.
+- **Window:** look at the three turned-off pages and the Inbox line through `scripts/window`. Search for code that tests whether a key is present, now that unset keys are left out.

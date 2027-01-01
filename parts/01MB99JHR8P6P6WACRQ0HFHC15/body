@@ -1,0 +1,3 @@
+Agent has stayed at 0.13.0 through about 620 added lines. `mozaic lint` flags that, but nothing upstream enforces it. An unbumped breaking change gets past every range.
+
+Built meanwhile: nothing enforces it, and the guide tells authors to use the `mozaic` key when they need something added in place.

@@ -1,0 +1,14 @@
+`mozaic lint`, which `mozaic build` also runs, points at the line in `mozaic.toml` when nothing installed is in range:
+
+``this says it works with `mozaic:agent` >=0.13, <0.15, but 0.15.0 is installed, so it's turned off beside it; check it against 0.15.0, then widen the range``
+
+`stale_pins` skips packages that have a range.
+
+`dependents::follow`, which runs after a bump, never edits a range or the pin of a package that has one. It prints one of these where it applies, with today's list of files and lines that name what changed:
+
+- Out of range: `<file> says it works with mozaic:agent >=0.13, <0.14, so beside 0.14.0 it's turned off. Check it against 0.14.0, then widen the range.`
+- In range, and it names something that changed: `<file> says it works with mozaic:agent >=0.13, <0.15, which takes in 0.14.0, but it names what changed. Check these:`
+
+Dependents without a range are repinned as today. Outside the checkout, ranges are listed and never edited, as pins are.
+
+`docs/extensions/reference.md` documents `[uses]`, and says three things lint doesn't check: pin the oldest version you work with, end a package range before the next minor you haven't tried, and use the `mozaic` key for `mozaic:ui`, which grows in place at 0.1.0.

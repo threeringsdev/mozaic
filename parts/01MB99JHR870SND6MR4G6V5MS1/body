@@ -1,0 +1,2 @@
+- **All of them.** A misspelled query argument would be ignored and answered wrongly.
+- **All, with an argument check in the host.** A larger change for the same result.

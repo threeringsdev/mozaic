@@ -1,0 +1,11 @@
+In `crates/mozaic-witgen/src/lib.rs`:
+
+- Generated records, variants, and flags lose `deny_unknown_fields`. So do `Event` and `WitResult` in `mozaic-wit-json`.
+- The argument records of queries and requests (`emit_call`) keep it. Only the provider decodes them, and nothing else checks a query's arguments.
+- A record field whose type resolves to an option, through any alias, gets `skip_serializing_if = "Option::is_none"`. Options inside lists, tuples, and a variant's `value` still write `null`.
+
+Readers already accept a missing optional field: serde, the host's `check_fields`, and the window's `OptionalField`. The host still refuses unknown keys in facts, requests, and replies. So a newer extension that sends a real value in a field an older provider lacks gets `unknown key`, not silence.
+
+A new enum, variant, or flag case still fails in an older build, so it counts as a change.
+
+Landing this rebuilds every shipped extension and restarts every Claude. Extensions you wrote or added from git keep their old build, which still refuses a new field. If their provider then adds one in a patch, they load and give a warning for each such fact, until you build them once more. The pull request and `docs/extensions/reference.md` say to run `mozaic build` once on each extension of your own.

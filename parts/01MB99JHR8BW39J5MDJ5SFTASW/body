@@ -1,0 +1,7 @@
+- `Manifest` (`crates/mozaicd/src/settings.rs`) refuses unknown fields, so a Mozaic built before this work refuses an extension with `[uses]`.
+- Dependencies come from WIT pins such as `mozaic:agent/facts@0.13.0`. `depends::settled` in `crates/mozaic-witgen` takes an exact match, then the first version the caret rule accepts (same minor before 1.0), and rewrites the pin in memory.
+- If nothing matches, a required package fails with `package 'mozaic:agent@0.13.0' not found`. An optional one (`world optional`) is dropped.
+- Extensions exchange JSON by name, with no version, so what matters is whether records decode. Generated Rust records use `deny_unknown_fields` and write an absent option as `null`. An added optional field breaks older consumers, and a newer build sends keys an older provider refuses.
+- Pins are checked against WIT files on disk, not what ends up running.
+- A reactor that can't be instantiated returns an error through `Core::start_reactors` to `Core::open`, and the daemon doesn't start.
+- `mozaic ext bump` always raises the minor version before 1.0.

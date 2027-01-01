@@ -1,0 +1,2 @@
+- **Only while resolving.** It passes when the matching file belongs to a copy that isn't running.
+- **Only in the daemon.** Builds and the load would stop first with `package not found`.

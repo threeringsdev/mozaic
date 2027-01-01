@@ -1,0 +1,34 @@
+Every story is upstream and is one pull request. Stories 1 to 5 must be in the first stable release, `v0.2.0`, which the release spec holds back for them: 1 only helps extensions built after it, and an older Mozaic refuses `[uses]`.
+
+1. **Records that accept fields they don't know**
+   - Changes: witgen's generated records, `mozaic-wit-json`, goldens, and the note about building your own extensions once.
+   - Depends on: nothing.
+   - Daemon, host, or `reactor.wit`: no source change. Every shipped extension is rebuilt.
+2. **Built files are checked against this Mozaic**
+   - Changes: the fit check in `cache.rs`, the held copies of the two WIT files and their test, and catalog's sentence.
+   - Depends on: nothing.
+   - Touches the host. Needs an issue.
+3. **An extension that can't start no longer stops Mozaic**
+   - Changes: `start_reactors`, `Core::reload`, the timeout flag, `ReactorNotice::Started`, `tell_catalog`, and catalog's sentences and Inbox after a restart.
+   - Depends on: nothing.
+   - Touches the daemon and the host. Needs an issue.
+4. **Version ranges while reading WIT**
+   - Changes: `uses.rs`, `settled`, `resolved`, `Manifest.uses`, the `mozaic` key, and the reference.
+   - Depends on: "Mozaic knows its own version" (identity spec).
+   - Touches the daemon. Needs an issue, shared with story 5.
+5. **Version ranges against what is running**
+   - Changes: `Loaded::settle`, `shadowed`, `out_of_range`, loading against the running WIT, and `same_as`.
+   - Depends on: "Version ranges while reading WIT", and "An extension that can't start no longer stops Mozaic", which changes the same function.
+   - Touches the daemon.
+6. **The app says an extension is turned off**
+   - Changes: catalog's three kinds of line, the optional words, and devtools' prompt.
+   - Depends on: "Version ranges against what is running".
+   - Daemon, host, or `reactor.wit`: none.
+7. **A patch version when you only add**
+   - Changes: `breaking`, `bump.rs`, the lint for a patch that isn't one, and the three history fixes.
+   - Depends on: "Records that accept fields they don't know". A patch for an added field is only honest once builds can read it.
+   - Daemon, host, or `reactor.wit`: none.
+8. **Lint and bump understand ranges**
+   - Changes: the range finding, `stale_pins`, and `follow`.
+   - Depends on: "Version ranges while reading WIT".
+   - Daemon, host, or `reactor.wit`: none.

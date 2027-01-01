@@ -1,0 +1,1 @@
+- **A `[[uses]]` array declared in `ui.wit`.** It is clumsier, and the daemon has to change anyway.

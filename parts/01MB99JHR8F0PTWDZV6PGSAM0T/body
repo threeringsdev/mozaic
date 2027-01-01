@@ -1,0 +1,13 @@
+`extensions::load` only loads. `leave_out_items_without_a_place` moves out of it. A new `Loaded::settle(before)` does the rest, in this order, at a start and at a reload. `Core::open` passes an empty `before`, and `Core::reload` the running extensions.
+
+1. **Put back gone packages.** A running package whose folder is gone is put back from `before`. The downloads work in the extension sources spec adds this step. Until then a gone package stops the reload, as today.
+2. **`keep_running`.** An extension of yours that stopped loading is put back from `before`, as today. It skips a folder that stopped on a range, which step 3 decides.
+3. **The range check**, below.
+4. **`leave_out_items_without_a_place`.**
+
+What steps 1 to 3 put back from `before` counts as a provider, and isn't checked itself.
+
+`Loaded` gains two lists:
+
+- `shadowed: Vec<Extension>`: every extension that gave way to another copy of its package, shipped or downloaded. `add_yours` puts the replaced one here. The second of two folders of yours with one package stays a problem, as today, and isn't in the list.
+- `out_of_range`: each folder turned off, its package, and the sentence. The package comes from the WIT's `package` line, and is missing when that can't be read. `settle` turns these into problem lines at the end, when it knows what runs instead.

@@ -1,0 +1,19 @@
+No catalog record changes, so an older copy of catalog still works.
+
+In `extensions/catalog/src/problems.rs`, `plain` checks for `it works with ` before the `REASONS` table, since a package name could contain a marker such as `wasm`. `Unloaded` gains a kind, read from the line's ending.
+
+| Place | Nothing runs | Another copy runs | The old build still runs |
+|---|---|---|---|
+| Title, in the banner and Inbox | `queue is turned off` | `Your copy of agent is turned off` | `queue turns off when Mozaic restarts` |
+| Badge under Needs you | `Turned off` | `Turned off` | `Turning off` |
+| Banner text | The sentence | The sentence, then `The one that came with Mozaic runs instead.` | The sentence, then `It keeps running as it was until Mozaic restarts.` |
+
+The sentence reads `It works with mozaic:agent >=0.13, <0.15, and 0.15.0 is running.` Details and Open its folder stay. For these kinds the page leaves out today's "The version that loaded before is still running" line.
+
+Fix it with your agent stays. For these kinds devtools' prompt adds: `Read what changed in the package it names, change this extension to fit, and only then widen the range in [uses].`
+
+For an optional package that the WIT dropped but that is installed, What it uses says `Works with other versions; 0.15.0 is installed, so parts that use it may not work`. Today it says `Does without it: it isn't installed`, which stays for a package that isn't there.
+
+**The Inbox after a restart.** Catalog's reactor keeps what it raised only in memory (`inbox.rs`), so a line from before a restart is never cleared. When the reactor starts, it now fills `raised` from attention's `signals` query, for its own source, and `stopped` from its own `stopped-extensions`. Today's `plan` then clears what no longer applies. This covers an extension that an app update turned back on.
+
+These words and badges are visible choices, so list them as options in the pull request.

@@ -1,0 +1,20 @@
+```toml
+[uses]
+mozaic = ">=0.2"
+"mozaic:agent" = ">=0.13, <0.15"
+```
+
+- A key is a package name, or the word `mozaic`, which means the app itself. The WIT needn't name the package.
+- A value is a semver requirement, parsed by `semver::VersionReq`.
+- A package is optional when the WIT lists it in `world optional`, otherwise required.
+- The WIT pin stays. It names the version the extension is built against, which should be the oldest one it works with. The range says which versions it runs beside.
+
+**Prereleases.** `VersionReq` alone says `>=0.2` doesn't match `0.2.0-rc.1`, which would turn extensions off on every release candidate. So a prerelease counts as the release it leads to, unless the requirement names a prerelease of that version. Build metadata is ignored.
+
+**Where it lives.** A new module, `crates/mozaic-witgen/src/uses.rs`, owns parsing, matching, the sentences, and an error type, `OutOfRange`, which callers can find in an `anyhow` chain. The daemon, the command line, and builds all use it. `Uses::beside(wit)` reads the nearest `mozaic.toml` in the WIT file's folder or up to two folders above, which covers `panel.wit`, `wit/x.wit`, and `wit/history/`. Messages show the range as the author wrote it.
+
+`Manifest` gains `uses: BTreeMap<String, String>`, so editing a range reloads the extension.
+
+**Mozaic's own version.** `load_one` checks the `mozaic` key first, from the raw TOML, before it parses `Manifest` or the WIT. An extension for a newer Mozaic may have fields this one can't read, which would hide the real reason.
+
+The version is `mozaicd::RELEASE`, set only in a packaged build. When it is `None`, as in a checkout, the key isn't checked. Never use `mozaicd::VERSION` here: it falls back to the crate version, 0.1.0, so every checkout would turn extensions off. The story "Mozaic knows its own version" in the identity spec adds both constants and makes `scripts/package` set them.

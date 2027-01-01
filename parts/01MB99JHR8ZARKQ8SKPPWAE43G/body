@@ -1,0 +1,2 @@
+- **Treat an added optional field as a change.** It is the commonest change, and each one would turn off extensions with a closed range.
+- **Count a new enum or variant case as an addition.** An older build fails the first time it appears.

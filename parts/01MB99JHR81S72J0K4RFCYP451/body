@@ -1,0 +1,17 @@
+Each follows the prefix `your extension in <folder> didn't load: `, which `catalog_takes` and catalog's `read_line` look for.
+
+| Case | Text |
+|---|---|
+| Out of range, in the daemon | `it works with mozaic:agent >=0.13, <0.15, and 0.15.0 is running` |
+| Not running | `it works with mozaic:agent >=0.13, <0.15, which isn't running` |
+| Out of range, in a build or a check before installing | `it works with mozaic:agent >=0.13, <0.15, and 0.15.0 is installed` |
+| The same, not there | `it works with mozaic:agent >=0.13, <0.15, which isn't installed` |
+| Mozaic itself | `it works with Mozaic >=0.3, and this is Mozaic 0.2.0` |
+| Added when the old build stays | `; it keeps running as it was until Mozaic restarts` |
+| Added when the shipped copy takes over | `; the one that came with Mozaic runs instead` |
+| Bad range | `mozaic.toml's [uses]: "mozaic:agent" = "0.13+" isn't a range of versions, such as ">=0.13, <0.15"` |
+| Bad key | `mozaic.toml's [uses]: "agent" isn't a package name, such as "mozaic:agent"` |
+
+If several ranges fail, Mozaic's own is shown first, then the first by name. A bad range or key is an ordinary load failure, not "turned off".
+
+An optional package out of range isn't a failure. When the extension loads, the daemon writes one line to its log and shows no notice: `me:queue no longer hears mozaic:agent: it works with >=0.13, <0.15, and 0.15.0 is running; what it asks of it may fail`.

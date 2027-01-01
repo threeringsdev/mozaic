@@ -1,0 +1,1 @@
+- **Fall back to the crate version.** That stays 0.1.0 because release versions come from the tag, so every checkout would turn off extensions that need 0.2.

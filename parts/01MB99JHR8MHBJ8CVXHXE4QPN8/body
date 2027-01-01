@@ -1,0 +1,5 @@
+**After a restart.** The extension isn't loaded: no panels, sidebar entries, commands, tools, reactor, or folds. Its files, settings, and facts in the log stay. Requests to it fail as they do today for an extension that isn't there.
+
+**Live.** If another copy fits, it takes over at once. That is the same swap as when you delete your copy of a shipped extension. Otherwise an extension can't be unloaded without a restart, so the build that was running keeps running, and its line says so. If the provider changed shape, events that don't decode give today's warnings.
+
+**Coming back.** Every start and reload checks again. When it fits, the extension loads without a restart and its line clears.

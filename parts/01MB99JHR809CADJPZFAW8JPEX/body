@@ -1,0 +1,24 @@
+This is step 3 above. It looks only at extensions that aren't shipped and weren't put back.
+
+A package's **running** extension is the one in the list, or else the one in `before`. Packages in the shared `wit/` folder count as running at the version there.
+
+1. **Try again.** Load each folder that stopped on a package range in the first check once more, against the running WIT. This matters when a provider still runs from memory and its folder holds a newer version that doesn't load.
+2. **Turn off.** An extension gives way when a required package that has a range in `[uses]` is out of that range or isn't running. Repeat until nothing changes, since a provider may have given way. A package without a range is never looked at here, so an extension that declares nothing loads as today, even beside a provider that didn't load.
+3. **Match versions.** An extension may have resolved a ranged package to a version that isn't the running one, or an optional package that is out of range or not running. Load it once more against the running WIT. Otherwise facts it logs for that package are stamped with the wrong version. If that load fails, the extension gives way.
+4. If step 3 turned anything off, go back to step 2.
+
+This ends, because each round turns at least one extension off and none is tried again after that.
+
+**Giving way.** The first of these takes the extension's place:
+
+1. The next copy of the package in `shadowed`. If that is a download, it is checked too.
+2. The entry in `before` for the package, unchanged.
+3. Nothing.
+
+So on a reload a package that was running never leaves the list, and a range can't fail the reload. Its dependents keep a provider, and only a start can turn off a whole chain. `Core::reload` then installs the provider's new build as usual.
+
+**The running WIT** is text held in memory, not a folder. `Extension` gains `wit: WitSource`, which is the path, the text, and the ranges read beside it. In witgen, reading the files is split from settling them: `wit_sources(dirs)` reads, and `WitPackage::load_among(path, sources)` settles. `load_beside` calls both. `load_one` takes sources, so the downloads work can use the same call to load an extension against the copies that really loaded.
+
+`Extension::same_as` also compares `catalog.logs()`, so a reactor restarts when the version it stamps on another package's facts changes.
+
+**An optional package out of range.** The WIT drops it, so the extension stops hearing and logging its facts. Its queries and requests still go out, because the host doesn't check them against the asker's WIT. The words say so.

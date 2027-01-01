@@ -1,0 +1,1 @@
+- **The running extensions' folders.** A provider can run from memory while its folder holds a newer version, so the same wrong version would come back each time.

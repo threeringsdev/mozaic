@@ -1,0 +1,12 @@
+`Cache::install` and `Cache::install_reactor` (`crates/mozaic-host/src/cache.rs`) check that the component fits. They use `Linker::instantiate_pre` and the generated `FoldPre` and `ReactorPre`, which compare types without running anything. The linker set-up in `Reactors::start` moves to a function both use.
+
+The check also runs when the compiled file is already in the cache, since the cache outlives an app update. The cache remembers in memory which hashes fit, so a reload checks only new files.
+
+A misfit fails `load_one`, so a shipped extension your copy would replace keeps running:
+
+- `didn't load: its reactor was built for a different Mozaic: <reason>`
+- `didn't load: its folds were built for a different Mozaic: <reason>`
+
+Catalog shows `It was built for a different Mozaic; build it again, or update it.`
+
+**The two interfaces are held stable.** `wit/reactor.wit` may gain functions in `interface host`, and nothing else in it may change. `wit/fold.wit` may not change at all: its functions are all exports, and an older build would lack a new one. A test compares both with copies saved in `crates/mozaic-host/tests/held/`.

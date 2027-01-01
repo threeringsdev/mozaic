@@ -1,0 +1,4 @@
+- Running two versions of one provider, or checking shapes against WIT stored with a prebuilt extension.
+- Refusing queries and requests to an optional package that is out of range. That is a host change.
+- Finding or installing a version that fits. The extension updates work does that.
+- Ranges for shipped extensions, which are released together, and reporting one that runs beside your older copy of its provider.

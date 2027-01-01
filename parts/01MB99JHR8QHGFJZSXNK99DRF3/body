@@ -1,0 +1,5 @@
+- **A provider that fails to load** still satisfies the first check. The second catches it.
+- **A provider running from memory over a broken newer folder** is judged by the version that runs. After a restart only the folder counts, so its dependents may then turn off.
+- **Your copy gives way to the shipped one.** If yours had a higher version, the shipped one can't read facts logged at it, as when you remove your copy today.
+- **History files** use the extension's current ranges, so old history can resolve against a newer provider in range.
+- **An older Mozaic** refuses `[uses]` as an unknown field, so the field must be in `v0.2.0`, the first stable release. A release candidate from before it refuses such an extension.

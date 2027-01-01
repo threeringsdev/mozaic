@@ -1,0 +1,2 @@
+- **Unload it live.** Open panels, tools, and pending requests would all need handling. An app update restarts the daemon anyway.
+- **Keep the old build even when another copy fits.** You would run something known not to fit until a restart, and then get the other copy anyway.

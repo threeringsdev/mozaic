@@ -1,0 +1,28 @@
+Bump compares the edited WIT with your last commit through a new `lints::breaking(old, new) -> Option<String>`. It names the first thing that no longer only adds, or nothing when every fact, live update, request, query, and named type is still there and the only change to any shape is a new optional record field. `lints::changed` counts an added optional field as a change, so it can't answer this.
+
+| Version | Only added | Changed, or not edited yet |
+|---|---|---|
+| 0.13.0 | 0.13.1 | 0.14.0 |
+| 1.4.2 | 2.0.0, as today | 2.0.0, as today |
+
+`--to` still wins. `wit/history` is always written, a patch included: without it, facts logged at the old version can't be read.
+
+**A patch that stops being one.** You may bump to 0.13.1, then change a record before you commit, and run bump again as it tells you to. When the version is ahead of the last commit's by a patch and `breaking` names something, bump raises it to the last commit's next minor, or to `--to`. It writes the stubs and says:
+
+`Raised mozaic:agent from 0.13.1 to 0.14.0: mozaic:agent/turn-started changed since your last commit.`
+
+Facts your own Mozaic logged at the uncommitted 0.13.1 can't be read after that. Nobody else has any.
+
+`mozaic lint` finds the same case, whoever chose the version: `` `mozaic:agent/turn-started` changed since the last commit, so this needs 0.14.0, not 0.13.1; run mozaic ext bump``.
+
+After today's `Bumped ...` line, bump says why:
+
+- `It's a patch: nothing that was there changed, so extensions that use it keep loading.`
+- `It's a minor version: mozaic:agent/turn-started changed, so extensions that use it need to allow 0.14.0.`
+- `Nothing has changed yet, so this is a minor version. If you only add things, change the WIT first and bump after, or pass --to 0.13.1.`
+
+Three fixes go with it:
+
+- `history::upcasts` allows a request's reply that only gained optional fields. Today it refuses any changed reply.
+- An upcaster stub fills each added optional field with `None`.
+- `unchanged_since` picks the newest history file by version. By path, 0.9.0 beats 0.13.0.

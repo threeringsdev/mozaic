@@ -1,0 +1,14 @@
+For a package with a declared range, `depends::settled` does this in place of the caret rule:
+
+1. Use the exact pinned version if it is available and in range.
+2. Otherwise use the newest available version in range.
+3. Otherwise drop the package if it is optional, as today.
+4. Otherwise stop with `OutOfRange`.
+
+Packages without a range follow today's code unchanged.
+
+**Only the package being loaded can fail on its own ranges.** Loading one extension settles the WIT of every other one too. A neighbour's pins use the neighbour's own ranges, but where step 4 would stop, its pin moves to the newest version available, in range or not. If its `[uses]` can't be read, it has none. So one extension out of range never stops another from loading, least of all a shipped one.
+
+`WitPackage` gains `resolved: BTreeMap<String, Version>`, the version each package its WIT names resolved to. `Used` and catalog's `used` record don't change.
+
+Builds also see `wit/history` folders (`repo_wit_dirs`), and the daemon doesn't. So a build uses the pinned version's real shape even when a newer one is installed. That is wanted: an extension built against the oldest version it supports works across its range.
