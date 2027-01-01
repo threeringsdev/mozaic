@@ -1,0 +1,1 @@
+`connection` in `server.rs` uses `accept_hdr_async` in place of `accept_async`, and adds the response header `x-mozaic-version: <VERSION>`. Old clients ignore it.

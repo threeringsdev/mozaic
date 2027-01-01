@@ -1,0 +1,16 @@
+**`app/src/main/main.ts`**, in this order:
+
+1. Call `settleFolders`, and make the child environment.
+2. Work out `testWindow` from `process.env` without the ignored variables. `isTestWindow` relies on `MOZAIC_DATA_DIR` being unset in a real window; a filled value could let a flagged window stop your real daemon.
+3. Call `app.setName(name)`, `place`, then `app.setPath("userData", …)`.
+4. Use `name` as the window's title, and prevent `page-title-updated`, because `index.html` says "Mozaic".
+
+Pass the child environment to `startDetached`, `lookAtSetup`, and `mozaic claudes`. `process.env` stays as it came, because `app.relaunch()` hands it to the next window. That window then resolves afresh: an edited choice file takes effect, and it isn't mistaken for a test window.
+
+**Other files:**
+
+- `daemon.ts`: `place` takes the resolved folders.
+- `daemonBuild.ts` and `scripts/deployYours.ts`: `settingsFile` and `yoursDirectory` take the config folder.
+- `scripts/app`: gets the name from a new `bun scripts/identity.ts name`, which calls `settleFolders`, prints the name on stdout, and prints messages on stderr. It writes the name to `CFBundleName` and `CFBundleDisplayName`. `fresh()` also compares the bundle's `CFBundleName`, so changing the choice remakes the bundle. The path (`target/Mozaic.app`) and ID stay.
+- `scripts/deploy.ts`: uses the resolved data, config, and log, and passes the child environment to `mozaicd` and to every `mozaic` it runs. Today an inherited `MOZAIC_SOCKET` wins, so a deploy run from the installed app's terminal would stop the installed daemon.
+- `scripts/window` and the e2e flows: no change. They drop inherited `MOZAIC_` variables and set all three folders.

@@ -1,0 +1,3 @@
+- Nothing leaves the Mac. The version header goes only over the socket, which has mode `0600`.
+- The checks prevent accidents. They aren't authentication: anything that can open the socket already has your rights, and a process can choose the path `ps` shows.
+- The mark only chooses a default. Nothing may use it for trust.

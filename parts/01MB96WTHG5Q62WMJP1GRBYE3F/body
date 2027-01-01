@@ -1,0 +1,15 @@
+The daemon answers only after it has migrated its databases and compiled changed extensions.
+
+- **The limit.** A window you use waits up to 180 seconds: `daemonWaitAttempts(false)` becomes 3600. Test windows keep 120. Waiting for the old daemon to stop keeps today's limits, so `ensureDaemon` takes the two separately.
+- **The small window.** Ten seconds after a daemon was started, if nothing answers, a small window titled with the app's name says `Getting Mozaic ready`, and under it `The first start after an update can take a few minutes.` A new `startingWindow.ts` opens it. It is a static page, `starting.html`, with no preload, and takes its words from the query.
+
+It appears only when the app is opening and no window is open yet. It never appears for a test window, because the e2e flows take the first window as the app. On Reconnect, or when a daemon comes back, the open window keeps showing what it shows today.
+
+**Closing it** quits the app, and the daemon keeps starting. Opening Mozaic again waits for that daemon, because of the lock.
+
+**When the wait ends:**
+
+- Success: open the real window, then destroy the small one. The other order would leave no window for a moment, and the app would quit.
+- Failure: hide the small window, show the error, then destroy it. The app then quits, as today.
+
+A message box won't do: on macOS, Electron can't close one that has no parent window.

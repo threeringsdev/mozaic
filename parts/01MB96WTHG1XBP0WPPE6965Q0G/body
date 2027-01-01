@@ -1,0 +1,29 @@
+Checked when an installed window runs `ensureDaemon` and a daemon answers. "Today's check" is the file-time comparison and its dialog. The window here is `0.2.0+aaa`.
+
+| Window | Daemon | From | What happens |
+|---|---|---|---|
+| Checkout | anything | | Today's check. The version isn't read. |
+| Installed, with `MOZAIC_DAEMON` set or its own version garbage | anything | | Today's check. |
+| Installed | `unknown` | | Today's check. |
+| Installed | garbage, such as `banana` | | Today's check, and on stderr `mozaic: the daemon's version "banana" isn't one Mozaic can read`. |
+| Installed | same version, any build metadata | | Today's check, which still catches a rebuilt DMG of one version. |
+| Installed | older, such as `0.1.9+bbb` or `0.2.0-rc.1+bbb`, or `silent` | an app | Replace when quiet. |
+| Installed | older, or `silent` | elsewhere | Ask. |
+| Installed | newer, such as `0.2.1-rc.1+bbb` or `0.3.0` | | Never replace. Say so. |
+
+`silent` means older than this check.
+
+**Replace when quiet.** Run `mozaic claudes` from the window's own bundle with the child environment, for at most 10 seconds. Exit 0 means quiet: stop the process whose path was read and start the bundle's daemon, with no dialog. Any other exit, an error, or a timeout means ask.
+
+**Ask** shows today's dialog unchanged: "Mozaic's daemon is older than this build", with "Restart" and "Keep the running one".
+
+**Newer** shows:
+
+- Message: `A newer Mozaic is already running`
+- Detail, when it is from an app: `Mozaic <daemon version> is running in the background, and this is Mozaic <window version>. Quit this one and open the newer app. If you open this one anyway, some things may not work.`
+- Detail, otherwise: `Mozaic <daemon version> is running in the background from a checkout, and this is Mozaic <window version>. Quit this one, or run mozaic stop in that checkout and open this one again. If you open this one anyway, some things may not work.`
+- Buttons: `Quit` (default) and `Open Anyway`
+
+Build metadata is left out of both.
+
+**When the daemon comes back under an open window,** `reconnectWhenBack` only reloads the page today. In an installed app its `back` callback runs `ensureDaemon` first. A checkout still only reloads. The check runs once per connection and not again after a replacement, so it can't loop.

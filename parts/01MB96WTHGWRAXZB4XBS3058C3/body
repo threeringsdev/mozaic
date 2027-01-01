@@ -1,0 +1,1 @@
+Options: (a) restart silently when quiet; (b) always ask; (c) restart, then show a notice. Recommended: (a), since terminals and sessions carry on. Built meanwhile: (a), listed in the pull request.

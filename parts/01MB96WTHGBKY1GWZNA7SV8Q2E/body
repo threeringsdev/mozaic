@@ -1,0 +1,5 @@
+- **The choice file or mark can't be written.** Print the reason and use the rule's answer.
+- **You install the app after using a checkout.** The app doesn't mark the folder, and the checkout stays `shared`. Both use one daemon, as today. Opening the app asks before it replaces the checkout's daemon. If you choose Restart and the app has a newer database, the checkout can't open it until it is as new.
+- **You change `shared` to `separate` while a daemon runs.** That daemon keeps running with its Claudes. The docs say to run `mozaic stop` first.
+- **`mozaicd` is started by hand** with no variables. It uses the shared folders, because `paths.rs` doesn't change. `docs/reference.md` says so.
+- **Claude is only writing, or a turn starts just after the quiet answer.** The turn is cut and carried on, as with `scripts/deploy`.

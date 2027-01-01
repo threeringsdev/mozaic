@@ -1,0 +1,2 @@
+- **A file the launcher writes when it starts a daemon.** Every launcher, the updater, and a hand-typed `mozaicd` would have to keep to it, and it goes stale after a crash. The system frees a lock when its process ends.
+- **Bind the socket before opening the databases.** "Answers" would stop meaning "ready", which the window, `scripts/deploy`, and the updater rely on.

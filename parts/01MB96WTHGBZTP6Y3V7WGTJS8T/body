@@ -1,0 +1,4 @@
+- **Always separate.** Everyone who runs a checkout today would open an empty Mozaic, and `scripts/deploy` would lose their daemon.
+- **Shared unless you opt in.** A new contributor with the installed app would share its data by accident.
+- **The rule on every start, with no file.** The answer could change without anyone choosing it.
+- **A setting in `settings.toml`.** Where that file lives depends on the answer.

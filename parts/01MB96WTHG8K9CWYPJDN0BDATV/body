@@ -1,0 +1,11 @@
+| | `shared` (today's) | `separate` |
+|---|---|---|
+| Name | Mozaic | Mozaic Dev |
+| Data | `~/Library/Application Support/Mozaic` | `~/Library/Application Support/Mozaic Dev` |
+| Cache | `~/Library/Caches/Mozaic` | `~/Library/Caches/Mozaic Dev` |
+| Config | `~/.config/mozaic` | `~/.config/mozaic-dev` |
+| Log | `~/Library/Logs/Mozaic/mozaicd.log` | `~/Library/Logs/Mozaic Dev/mozaicd.log` |
+
+The socket (`<data>/mozaicd.sock`) and window profile (`<data>/window`) follow the data folder. The installed app always uses `shared`. All your checkouts share one Mozaic Dev.
+
+Per-machine files stay in `~/.config/mozaic` for every build: `checkout-folders`, `deploy-wait`, `land`, `land-source`, `land-hook`, `build-slots`, `build-cores`, `claude-test`.

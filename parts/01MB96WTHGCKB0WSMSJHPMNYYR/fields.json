@@ -1,0 +1,1 @@
+{"format":"workbook.relic-part-fields","version":1,"fields":{"chosen":"The daemon holds a lock file for life and exits with its own code when it is taken.","status":"decided","title":"How are two daemons kept off one data folder?"}}

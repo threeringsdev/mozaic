@@ -1,0 +1,16 @@
+Extensions know the socket, config, and cache folders. The data folder is the socket's parent.
+
+| Where | Change |
+|---|---|
+| `extensions/agent/src/session.rs`, `launch` | The agent's environment gains `MOZAIC_DATA_DIR`, `MOZAIC_CONFIG_DIR`, `MOZAIC_CACHE_DIR`, and `MOZAIC_BIN`. The provider's own variables win. Not inside a container. |
+| `session.rs`, `mozaic_servers`; `extensions/catalog/src/showagent.rs`, `mcp_config` | The MCP servers gain the three folder variables. |
+| `extensions/catalog/src/reactor.rs`, `mozaic_command`; `extensions/devtools/src/customizing.rs`, `Tools` | Gain `MOZAIC_SOCKET`. They already pass config and cache. |
+| `extensions/tune/src/cli.rs`, `extensions/sketch/src/auto.rs` | No change; they pass all three. |
+| `extensions/catalog/src/guide.rs` | "Making one" names the real config folder. |
+
+The agent's Bash does **not** get `MOZAIC_SOCKET`. Code that talks to a daemon prefers it over `MOZAIC_DATA_DIR`, so tests that set only a data folder would reach the real daemon.
+
+**First, clean the tests' environment.** Today `ext` in `your_extensions.rs` sets no data folder. Once an agent's Bash carries the real one, such a test could touch real data. Add `mozaic_command(dir: &Path)` to `tests/common`, and use it at each `CARGO_BIN_EXE_mozaic`:
+
+- It removes what a terminal or agent adds: `MOZAIC_DATA_DIR`, `MOZAIC_CONFIG_DIR`, `MOZAIC_CACHE_DIR`, `MOZAIC_SOCKET`, `MOZAIC_BIN`, and `MOZAIC_TERMINAL`. It keeps `MOZAIC_SDK`, which `scripts/worktree-env` sets and tests in a worktree need.
+- It then sets the three folders under `dir`, laid out as in `Paths::under`. A test can still set its own, and can't forget to.

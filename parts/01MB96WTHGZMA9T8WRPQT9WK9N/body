@@ -1,0 +1,6 @@
+- The data folder is chosen in `crates/mozaicd/src/paths.rs` (`Paths::from_env`), and again in `app/src/main/daemon.ts` (`place`) and `scripts/deploy.ts`. The config folder is chosen in `paths.rs`, `app/src/main/daemonBuild.ts` (`settingsFile`), and `scripts/deployYours.ts` (`yoursDirectory`). `MOZAIC_DATA_DIR`, `MOZAIC_CONFIG_DIR`, and `MOZAIC_CACHE_DIR` override them.
+- The checkout bundle has its own ID, `com.autumn-air.mozaic.dev`, but the installed app's name and folders. The second window attaches to the first's daemon.
+- A terminal inherits the daemon's environment, plus `MOZAIC_SOCKET` and `MOZAIC_BIN` (`terminal.rs`). The agent and its Bash get no `MOZAIC_` variables. Its MCP servers get the socket but no folders (`extensions/agent/src/session.rs`).
+- No version is exchanged. `ensureDaemon` offers a restart when the daemon's binary is newer than its socket. An installed binary keeps its build time, so a daemon started after the release was built looks current.
+- The daemon binds its socket only after `Core::open` has migrated the databases and started the extensions. Until then, a second daemon on the same folder passes `prepare` and opens the same databases.
+- The window waits 10 seconds for a daemon to start, then shows an error and quits. A real start during a deploy has taken 33 seconds.

@@ -1,0 +1,2 @@
+- **On every start.** Someone with months of checkout data installs the app, which marks their folder. Their checkout then decides `separate`, and their data looks lost. The cost of the chosen way is that they keep sharing until they edit the file, as today.
+- **Only when there is no `settings.toml` either.** Someone with synced settings installs the app first. It makes the data but leaves no mark, so their first checkout shares it for good.

@@ -1,0 +1,4 @@
+Without this, an agent in the installed app that runs `bun run start` in a checkout would open it on the installed app's data.
+
+- **Ignore every folder variable when `MOZAIC_BIN` is set.** A test run with its own folders would open real data.
+- **A new variable naming who set them.** One more name for every extension to know and keep.

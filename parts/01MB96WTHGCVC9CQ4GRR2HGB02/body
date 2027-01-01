@@ -1,0 +1,4 @@
+Someone may be testing a checkout's daemon, and a newer database would lock that checkout out.
+
+- **Tell by build metadata.** A checkout's daemon from before the header says nothing, and `scripts/package` stamps the same `target/release/mozaicd` that a checkout can run.
+- **Ask `lsof` for the executable file.** After you replace the app, the old file is in the Trash or gone, so the commonest update would always ask.

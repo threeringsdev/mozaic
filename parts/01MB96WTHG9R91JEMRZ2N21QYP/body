@@ -1,0 +1,1 @@
+Resolving in `Paths::from_env` would cover a `mozaicd` started by hand. But it changes the daemon's source, and the window and scripts would still need their own copy.

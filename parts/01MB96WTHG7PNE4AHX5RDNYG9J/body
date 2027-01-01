@@ -1,0 +1,12 @@
+`app/src/main/version.ts` gains `compareVersions` and `versionStep`, both pure.
+
+`runningVersion(socket)` in `daemon.ts` opens a WebSocket with `ws`, as `relay.ts` does, reads the header from the `upgrade` event, and closes. The result is `said` with the trimmed text, `silent` (upgraded, no header), or `unknown` (no upgrade, closed, or nothing within 3 seconds).
+
+`startedFrom(pid)` in `daemon.ts` says where the daemon came from. The pid comes from `listening`, and the path from `/bin/ps -ww -o comm= -p <pid>`. On macOS that is the path the daemon was started by. It still names the app's folder after you replace the app, when the file itself is gone. A daemon is **from an app** when the path is absolute and ends in `.app/Contents/Resources/sdk/target/release/mozaicd`. Any other path, or none, is **from elsewhere**.
+
+Comparing follows semver 2.0.0:
+
+- Major, minor, and patch compare as numbers. A prerelease is older than its release: `0.2.0-rc.1` < `0.2.0`.
+- Prerelease parts compare left to right: numbers as numbers (`rc.2` < `rc.10`), a number before a word, fewer parts before more.
+- Build metadata is ignored: `0.2.0+aaa` equals `0.2.0+bbb`.
+- `v0.2.0`, `0.2`, `01.2.0`, an empty string, and anything over 256 characters are garbage.

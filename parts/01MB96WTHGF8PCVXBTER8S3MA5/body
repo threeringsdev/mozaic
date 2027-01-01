@@ -1,0 +1,39 @@
+A new `app/src/main/identity.ts` holds two pure functions:
+
+```ts
+resolveFolders(input: {
+  env: NodeJS.ProcessEnv
+  home: string
+  packaged: boolean
+  choice: "shared" | "separate" | null
+  found: { marked: boolean; log: boolean; config: boolean }
+}): {
+  kind: "shared" | "separate"
+  name: string
+  data: string; config: string; cache: string; log: string
+  ignored: string[]
+  record: "shared" | "separate" | null
+}
+
+childEnv(env: NodeJS.ProcessEnv, folders: Folders): NodeJS.ProcessEnv
+```
+
+`choice` is the parsed choice file. `found` is about the shared folders: whether the data folder holds the mark, whether it holds `log.sqlite`, and whether the config folder holds `settings.toml` or `extensions`.
+
+**First, `kind`.** The first match wins:
+
+1. **Installed:** `shared`.
+2. **The choice file.**
+3. **The rule.**
+   - If `MOZAIC_DATA_DIR` counts: `shared` when `config`, otherwise `separate`. Someone who sets only the data folder today keeps their settings.
+   - Otherwise: `shared` when `log` and not `marked`, otherwise `separate`.
+
+**Then the folders.** `name` and `log` always follow `kind`. So a `separate` checkout is Mozaic Dev even with its own `MOZAIC_DATA_DIR`. Each other folder is its own variable if that counts, otherwise `kind`'s. With only `MOZAIC_DATA_DIR` counting, the cache is `<data>/cache`, as today.
+
+**When a variable counts.** A set folder variable counts unless it is a *hand-me-down*: equal to that folder's `shared` or `separate` default while `MOZAIC_BIN` is also set. That means the launcher was started from a Mozaic terminal or agent. `ignored` lists the hand-me-downs.
+
+**`record`** is the answer to save. It is set only for a checkout, when the rule decided, the file is missing, and no folder variable counted.
+
+**`childEnv`** is `env` without the ignored variables, plus `MOZAIC_SOCKET=<data>/mozaicd.sock`. When `kind` is `separate`, it also sets all three folder variables. A launcher passes it to every program it starts and never changes its own `process.env`.
+
+`settleFolders(env, packaged)` in a new `app/src/main/identityFiles.ts` reads the files, calls `resolveFolders`, saves `record`, and returns the result. The launchers and `scripts/app` call it.

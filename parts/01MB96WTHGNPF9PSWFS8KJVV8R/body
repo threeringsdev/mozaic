@@ -1,0 +1,34 @@
+Each story is one pull request and leaves `main` working. All go upstream. None touches the host or `reactor.wit`. One upstream issue covers the three daemon changes: the version constants, the lock, and the header.
+
+1. **Mozaic knows its own version**
+   - Changes: `RELEASE` and `VERSION`, `scripts/package`, `packageVersion.ts`, the window's `define`, `parseVersion`, and `docs/reference.md`.
+   - Depends on: nothing. It comes first; the `[uses]` work in the compatibility spec and the stages of `scripts/package` in the release spec depend on it.
+   - Touches: the daemon's source, two constants only.
+2. **Tests and extension commands keep to their own Mozaic**
+   - Changes: `mozaic_command` in the tests, then every row of the extensions table except the agent's own environment.
+   - Depends on: nothing. Reloads agent, which restarts every Claude.
+   - Touches: none of the three.
+3. **The command line follows a folder choice**
+   - Changes: `folders.rs`, `fixtures/checkout-folders.json`, and the agent's own environment. A missing choice file means `shared` for now, so nobody's folders change.
+   - Depends on: Tests and extension commands keep to their own Mozaic. Reloads agent.
+   - Touches: none of the three.
+4. **The window and scripts follow a folder choice**
+   - Changes: `identity.ts`, `identityFiles.ts` (reading only), `main.ts`, `daemon.ts`, `scripts/app`, and the deploy scripts. A missing file still means `shared`.
+   - Depends on: The command line follows a folder choice.
+   - Touches: none of the three.
+5. **Checkouts are separate by default**
+   - Changes: the rule in both resolvers, the mark, writing the choice, and `README.md`, `docs/your-data.md`, and `docs/reference.md`.
+   - Depends on: The window and scripts follow a folder choice.
+   - Touches: none of the three.
+6. **One daemon per data folder**
+   - Changes: the lock and exit code 75, `start` in `daemon.ts`, and `deployDaemon.ts`.
+   - Depends on: nothing.
+   - Touches: the daemon.
+7. **A slow first start after an update**
+   - Changes: the 180-second limit, `startingWindow.ts`, and `starting.html`.
+   - Depends on: One daemon per data folder.
+   - Touches: none of the three.
+8. **An installed window checks the daemon's version**
+   - Changes: the header, `compareVersions`, `versionStep`, `runningVersion`, `startedFrom`, the behavior table, and the newer dialog.
+   - Depends on: Mozaic knows its own version; A slow first start after an update. Not on the folder stories. If it lands before them, it passes `mozaic claudes` `process.env` plus `MOZAIC_SOCKET`.
+   - Touches: the daemon.

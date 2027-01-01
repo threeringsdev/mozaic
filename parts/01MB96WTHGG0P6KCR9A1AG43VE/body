@@ -1,0 +1,21 @@
+`serve` in `crates/mozaicd/src/server.rs` takes a lock first. Right after creating the data folder, and before it looks at the socket, it opens `<data>/daemon.lock` with mode `0600` and calls `File::try_lock`, an exclusive, non-blocking `flock`. Rust opens files close-on-exec, so shells and extensions never inherit it. `serve` holds the file until it returns, after `Core` is dropped. The file is never deleted.
+
+- **Taken:** the daemon exits at once, before opening anything, with exit code 75 and `mozaicd: another mozaicd is already running or starting on <data>`. The existing refusal, when the socket already answers, uses the same code.
+- **Any other error,** such as a disk without locks: print it and start, as today.
+
+`serve` returns an `AlreadyRunning` error, and `main.rs` turns it into the code.
+
+**What a launcher does.** `start` in `daemon.ts` watches the process it spawned, within one time limit:
+
+| Its daemon | `start` |
+|---|---|
+| Answers | Done. |
+| Exits with 75 | Keep probing. Start one again every 2 seconds, since the other may be stopping, not starting. |
+| Exits any other way | Probe once more, then fail at once with today's message. |
+| Neither, and the limit passes | Fail with today's message. |
+
+When a daemon answers that this launcher didn't start, `ensureDaemon` begins again from its first step, so that daemon gets the version check too.
+
+`scripts/deployDaemon.ts` counts an exit with 75 as "not exited", so a deploy keeps waiting for the other daemon.
+
+**What older daemons leave.** A daemon from before this change doesn't hold the lock. If it answers, the socket check refuses a second one, as today. If it is still starting, both can run, as today. That ends once every build you run on the folder has the lock.

@@ -1,0 +1,4 @@
+- Moving or copying data between the two sets.
+- Containers. Both apps share one container per project folder and its home in the shared data folder.
+- Paths shown by folds, such as tune's `~/.config/mozaic/workspaces/`. A fold can't read the environment.
+- `mozaic --version`, limiting Mozaic to one open window process, replacing the app, and rollback.

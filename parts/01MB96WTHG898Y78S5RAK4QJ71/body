@@ -1,0 +1,7 @@
+1. **Separate dev builds.** Mozaic run from a checkout gets its own name, data, settings, cache, and log, so it runs beside the installed app. Someone who already runs a checkout sees no change.
+2. **Version check.** An installed window learns the running daemon's version when it connects. It replaces an older installed daemon when nothing would be cut off, asks when something would, and never replaces a newer one.
+3. **One daemon per data folder.** Two daemons can never open the same databases.
+
+"Installed" means Electron's `app.isPackaged` is true; "checkout" means anything else. A "launcher" is a program that can start a daemon: the window's main process and `scripts/deploy`. `scripts/app` makes the checkout's app, so it uses the same answers.
+
+One correction to the lead's decision I2: the installed app marks only a data folder that has no log yet, not every folder it starts on. The decision about the mark gives the reason.

@@ -1,0 +1,13 @@
+**`~/.config/mozaic/checkout-folders`** holds one line, `shared` or `separate`.
+
+- The first `settleFolders` in a checkout writes it, before anything starts. With `bun run start`, that is `scripts/app`. It uses exclusive create (`wx`); if another launcher won, it reads that file.
+- The command line only reads it. A test window never writes it, since its folder variables are set.
+- You can edit it. Nothing is moved or copied.
+- Surrounding space is ignored. Any other content is left alone, the rule decides, and the launcher prints `~/.config/mozaic/checkout-folders should say shared or separate, so Mozaic chose <answer>.`
+
+On writing it, the launcher prints one of:
+
+- `This checkout keeps its own folders, as Mozaic Dev. To use the installed app's, write shared in ~/.config/mozaic/checkout-folders.`
+- `This checkout keeps using your Mozaic folders. To give it its own, write separate in ~/.config/mozaic/checkout-folders.`
+
+**`~/Library/Application Support/Mozaic/made-by-installed-app`** is the mark. It holds one line, `installed`; only its existence matters. The installed app writes it before starting a daemon, when it uses the shared data folder and that folder has no `log.sqlite`. It creates the folder with mode `0700` if needed.

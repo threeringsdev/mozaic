@@ -1,0 +1,8 @@
+`target/debug/mozaic` in an ordinary terminal gets nothing from a window, so it resolves folders itself. A new `crates/mozaicd/src/bin/mozaic/folders.rs` has `pub fn paths() -> anyhow::Result<Paths>`. It calls `Paths::from_env()`, then replaces the public fields `data`, `cache`, `compiled`, and `config`. Every other `Paths::from_env()` in `src/bin/mozaic/`, about 30, becomes `folders::paths()`. The daemon's own source doesn't change.
+
+It uses the same `kind` and folders as the launchers, with two differences:
+
+- Hand-me-downs count. A command belongs to the Mozaic it runs in.
+- `MOZAIC_SOCKET` comes after the folder variables and before `kind`. If it names `<folder>/mozaicd.sock`, that folder is the data folder, and counts as one in the rule. If it is a default data folder, cache and config come from the same set. Otherwise the cache is `<folder>/cache`.
+
+The command line is installed when its real folder ends in `.app/Contents/Resources/sdk/target/release`. Both resolvers are tested with the same cases, in `fixtures/checkout-folders.json`.

@@ -1,0 +1,12 @@
+Write these first. Every limit (3, 10, and 180 seconds, and the 2 between starts) is a parameter, so no test waits for a real one.
+
+- **`packageVersion.test.ts`:** set, unset, empty, garbage, already with `+`, and no commit.
+- **`fixtures/checkout-folders.json`**, read by `app/test/identity.test.ts` and by unit tests in `folders.rs`: each branch of the rule, each choice, a garbage choice, installed ignoring the choice, each variable alone, a hand-me-down, a custom value with `MOZAIC_BIN` set, and socket cases. Also `separate` with every folder overridden, which is still Mozaic Dev, and only a data folder with a used config folder, marked and not. Each case names the resolvers it covers.
+- **`identity.test.ts`:** `childEnv` leaves its input alone. Resolving again from the original environment follows an edited choice.
+- **`identityFiles.test.ts`**, in a temporary home: writes once, never overwrites, two writers agree, and no write when a variable counts. The app marks a folder with no log, with or without `settings.toml`, and never one with a log.
+- **`version.test.ts`:** semver.org's precedence chain, each garbage form, and every row of the behavior table, both origins included.
+- **`daemon.test.ts`:** a fake daemon that sends the header, sends none, closes, or never replies; quiet, busy, and hanging `claudes`; a newer daemon never stopped. For `start`: an exit with 75 while another daemon starts, an exit with 75 while the other stops, another exit reported quickly, and two `ensureDaemon` calls at once. `deployDaemon.test.ts` gains the exit with 75.
+- **`startingWindow.test.ts`**, with a fake window and clock: not before the limit, never for a test window, never when a window is open, gone after the real one opens, and hidden before the error.
+- **`testWindow.test.ts`:** the 10-second case becomes 180. A flagged window with a hand-me-down data folder isn't a test window.
+- **Rust:** a taken lock refuses before `log.sqlite` exists, and a freed one lets the next daemon in. Both call `serve` on a temporary folder whose `builtins` is empty, so no extension is built. Also the header on a real connection, the socket length under "Mozaic Dev", and the forwarded variables.
+- **By hand:** a checkout beside a packaged build. A newer build over a running older one, after replacing the app in Finder. Closing "Getting Mozaic ready" and opening Mozaic again.

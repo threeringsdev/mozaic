@@ -1,0 +1,2 @@
+- **A field on `health-report`.** Types are strict, so an older `mozaic health` would fail on it.
+- **A file the window writes when it starts a daemon.** It goes stale when something else starts one.
