@@ -1,1 +1,1 @@
-{"format":"workbook.relic-part-fields","version":1,"fields":{"title":"2. The app offers to install Rust"}}
+{"format":"workbook.relic-part-fields","version":1,"fields":{"needs":["1. Doctor sets up just the tools for building extensions"],"title":"2. The app offers to install Rust"}}
