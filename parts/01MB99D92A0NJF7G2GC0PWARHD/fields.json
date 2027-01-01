@@ -1,1 +1,1 @@
-{"format":"workbook.relic-part-fields","version":1,"fields":{"title":"3. The update helper finds and stages a version"}}
+{"format":"workbook.relic-part-fields","version":1,"fields":{"needs":["2. Releases are built and signed from a tag"],"title":"3. The update helper finds and stages a version"}}
