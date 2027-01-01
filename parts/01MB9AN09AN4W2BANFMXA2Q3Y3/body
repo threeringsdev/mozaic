@@ -1,0 +1,2 @@
+- **Type one command and let you press Return, as Welcome does.** Building needs up to five commands, in order.
+- **Install it silently.** It changes your shell's startup files, and a failure would be hidden.

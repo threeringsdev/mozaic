@@ -1,0 +1,5 @@
+- Updating Mozaic itself. The app updater does that, in its own extension.
+- Installing updates automatically, Update all, and following prereleases. `--rev` still installs one.
+- Looking for a newer version of something you pinned.
+- Going back a version from the app, merging an author's update into your fork, and turning a source install into a download.
+- The Store's `Add…` on an extension you already have.

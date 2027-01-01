@@ -1,0 +1,3 @@
+- **Sources spec:** downloads and their install records, the release files, verification, `check_folder`, `ext update` for a download, `installed::find`, and `mozaic ext fork`. It also defines `--expect` and `--json` for prebuilt releases, and names with a colon in devtools.
+- **Compatibility spec:** `[uses]`, `uses.rs` and its sentences, and the turned-off wording.
+- **Identity spec:** devtools' `Tools` passes `MOZAIC_SOCKET`, and the command line's `folders.rs` finds the data folder from it. Both are needed before devtools checks anything. Without them a development Mozaic would check and update the installed app's downloads.

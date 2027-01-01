@@ -1,0 +1,17 @@
+**`mozaic doctor --building`** checks, and asks about, only the `Building extensions` group. **`--building --json`** prints that group in the same shape as `--setup --json`, with `optional` false, and runs nothing else.
+
+**Apple's command line tools** become the first check in the group: `xcode-select -p` succeeds, or the fix is `xcode-select --install`. Rust's linker needs them, and so does `cargo install wasm-tools`.
+
+**The git check.** On a Mac without those tools, `/usr/bin/git` opens Apple's install dialog. So git counts as installed when the one on the path isn't `/usr/bin/git`, or when `xcode-select -p` succeeds. Otherwise it isn't run, and has the same fix.
+
+`xcode-select --install` returns before the install ends. After running it, doctor prints `Waiting for Apple's installer to finish. Press Ctrl-C to stop.` and looks every 5 seconds, for up to 30 minutes, before the next step.
+
+**One PATH for the tools.** Doctor's `Shell` path moves to a small module, `tools.rs`. Every `cargo`, `rustc`, `rustup`, and `wasm-tools` the command line starts uses it (`build.rs`, `panel.rs`, `main.rs`). Builds then work as soon as Rust is installed, and agree with what doctor found.
+
+**Check first.** A missing tool exits with code 4, before anything is made, and names what is missing: `this needs Rust and wasm-tools, which aren't installed; run mozaic doctor --building`.
+
+| Command | Git | Rust, its targets, wasm-tools, and Apple's tools |
+|---|---|---|
+| `customize`, `new` | Before `fresh_folder`, always, since both run `git init` | Then too, when the source has a `Cargo.toml` or is a panel extension |
+| `ext add` and `ext update`, from source | Before cloning | Before building, when it has one of those |
+| `ext fork` | Before cloning | Before anything is made in your folder |

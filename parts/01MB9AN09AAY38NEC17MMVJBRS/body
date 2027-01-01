@@ -1,0 +1,2 @@
+- **Build in the live folder, and put the old version back if that fails.** The build takes minutes, and devtools can be killed during it, which leaves the new commit under the old record.
+- **Swap the whole folder, as for a download.** The confirmed tools, the pin, and your branches live in the folder's `.git`.

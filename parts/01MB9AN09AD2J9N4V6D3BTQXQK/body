@@ -1,0 +1,42 @@
+Every story goes upstream and is one pull request. None touches the daemon, the host, or `reactor.wit`, so none needs an issue first. Each updates `docs/reference.md` or `docs/extensions/reference.md` for what it adds.
+
+Stories 1 and 3 are independent and can be cut from upstream's main at any time. 2 needs only 1.
+
+1. **Doctor sets up just the tools for building extensions**
+   - Changes: `doctor --building` and its `--json`, Apple's command line tools, the git check, `tools.rs`, and the check before `customize`, `new`, and a source `ext add` and `ext update`.
+   - Depends on: nothing. Whichever of this and "Fork a download" (sources spec) lands second moves `ext fork` to the same check.
+   - Touches: none of the three.
+2. **The app offers to install Rust**
+   - Changes: devtools' two building-tools requests and exit code 4, catalog's `note-building-tools`, `preview.needs-tools`, the offer, and `:tools:<package>`.
+   - Depends on: Doctor sets up just the tools for building extensions.
+   - Touches: none of the three.
+3. **A source update that fails leaves the version you have**
+   - Changes: in `share.rs`, copying the staged build in, `mozaic.updating`, `.git/mozaic-updating/`, and the best-effort review of the version you have.
+   - Depends on: nothing.
+   - Touches: none of the three.
+4. **Source installs take in only what you reviewed**
+   - Changes: `--expect` and `--json` for source installs, the load check before a source update's review, and `docs/threat-model.md`.
+   - Depends on: A source update that fails leaves the version you have; "Add a prebuilt extension" (sources spec), which adds the flags and `check_folder`.
+   - Touches: none of the three.
+5. **The Add page adds the commit you reviewed**
+   - Changes: devtools' `sharing.rs`.
+   - Depends on: Source installs take in only what you reviewed; "The app adds prebuilt extensions" (sources spec).
+   - Touches: none of the three.
+6. **mozaic ext outdated**
+   - Changes: `outdated.rs`, and `checking/` in `docs/your-data.md`.
+   - Depends on: Doctor sets up just the tools for building extensions, for the git check; A source update that fails leaves the version you have, for the marker; "Update a download, and go back" (sources spec).
+   - Touches: none of the three.
+7. **Extensions says when an update is out**
+   - Changes: `updating.rs`, the setting, devtools' facts, `check-updates`, catalog's `note-updates` and `update-notes`, the heading, badge, chip, banner, and About. Also the checks in `docs/your-data.md`, and the README's update line. The banner has no button yet and says `Run mozaic ext update kim:github-prs in a terminal to take it.`
+   - Depends on: mozaic ext outdated; "The command line follows a folder choice" (identity spec), which makes devtools' commands use its own Mozaic's data folder; "The app shows downloads and forks them" (sources spec).
+   - Touches: none of the three.
+8. **Update an extension from its page**
+   - Changes: the three update requests, which take a download's full name, `note-update-review`, the update page, and `Update…` in the banner.
+   - Depends on: Extensions says when an update is out; Source installs take in only what you reviewed; The app offers to install Rust.
+   - Touches: none of the three.
+9. **The Inbox tells you about extension updates**
+   - Changes: devtools' `extension-updates` line and `updates-told`, and catalog's line and banner for an extension that is off.
+   - Depends on: Update an extension from its page; "The app says an extension is turned off" (compatibility spec).
+   - Touches: none of the three.
+
+Stories 2, 7, 8, and 9 list their visible choices with options in the pull request: daily checks on by default, one combined Inbox line, a banner with a badge, the same review every time, no Update all, no macOS notification, and where the Rust offer is.

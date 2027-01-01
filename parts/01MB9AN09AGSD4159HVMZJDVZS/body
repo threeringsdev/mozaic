@@ -1,0 +1,31 @@
+- `note-updates(checked: string, updates: list<extension-update>)` records `updates-noted`, which replaces the whole list. `checked` is when the last full check was, in words, such as `Jan 1, 09:12`, as the Store has.
+- `note-update-review(review: update-review)` records `update-review-noted`. There is one review at a time.
+- `note-building-tools(missing: list<string>, setting-up: bool)` records `building-tools-noted`.
+- `update-notes() -> update-notes`, a query in `not-tools`, answers `checked`, the updates, and the review.
+- `preview` gains `needs-tools: option<bool>`, for the Add page.
+
+```wit
+enum update-state { unchecked, current, ready, waits, held, failed }
+record extension-update {
+  name: string, folder: string, %from: string,
+  have: string, have-id: string, latest: option<string>, id: option<string>,
+  state: update-state, said: option<string>,
+  /// Why the last look failed, when it did; the rest is then what was known before.
+  problem: option<string>,
+}
+enum update-stage { looking, asks-to-build, building, asks-to-update, updating, updated, current, failed }
+record update-review {
+  name: string, have: string, latest: option<string>, id: option<string>,
+  link: option<string>, stage: update-stage, said: string, needs-tools: bool,
+}
+```
+
+**Where an entry is drawn:**
+
+1. On the page of the extension whose folder is the entry's, loaded or not.
+2. Otherwise, when `name` is the package of a loaded extension of yours, in that page's About only. That is a download under your fork.
+3. Otherwise nowhere.
+
+Entries under 2 and 3 don't count in the heading or the `Updates` chip, and raise no Inbox line. Catalog knows which copy loaded, so a fork that fails to load gives its download the full page.
+
+Both packages only gain things, so `mozaic ext bump` makes each a patch. If devtools isn't loaded, nothing is noted and no button shows, as `customizable` does today.

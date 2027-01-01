@@ -1,0 +1,21 @@
+Nothing here builds wasm except the ignored test. An extension that is only `mozaic.toml` and a WIT file builds, loads, and updates without cargo. Clocks and limits are parameters, so no test waits.
+
+- **`outdated.rs`:** each state and sentence, from local git repositories and folders of release files. `optional` in range and out. A release that now holds another package, and a package Mozaic now ships. `reached` for each curl exit code and git message, with stand-ins. `--local` makes no request. Git's environment.
+- **`share.rs`, updating:**
+  - Stop after each step following the yes, for an extension with a crate's built files and for a panel's. `outdated` then says `ready`. The next update, answered with no, leaves the old version: the commit, the confirmed tools, and every built file byte for byte. Answered with yes, it works.
+  - Make each of steps 3 to 5 fail: the same, with no second run. Stop while the old version is being put back, then run again. The old version had no `reactor.wasm` and the new one has: it is gone afterwards.
+  - A folder edited meanwhile isn't touched.
+  - A version that doesn't build, and one that builds but doesn't load: the old one is untouched, tools included.
+  - Updating an extension whose required package is missing, whose WIT is bad, and whose `[uses]` doesn't parse.
+  - `--expect` right and wrong, and each `result`.
+- **`doctor.rs`:** the command line tools check, no `/usr/bin/git` run without them, `--building` leaving out other groups, and the JSON's shape. Each row of the Check first table leaves no folder and exits 4.
+- **`updating.rs`:**
+  - When a check is due, each rule.
+  - Merging: ready, failed, ready, for an extension that is on and one that is off. An update, an add, and a pin made on the command line. Git leaving and coming back.
+  - Inbox words for one, two, and three, told once, raised again only while showing, and cleared.
+- **`sharing.rs`:** each `result`, and a source add that passes the reviewed commit.
+- **devtools' update requests:** each takes `kim:github-prs` and `github-prs`, and refuses `../x` and `a:b:c`.
+- **Catalog:** each row of the tables above. A fork's page, with its heading count. A fork that didn't load over a download that did. A review read back at each stage, and the page of an extension the review isn't about. `devtools_requests.rs` covers the new names.
+- **Daemon test (ignored tier), in `your_extensions.rs`:** add the packed `echo` fixture from a folder, put a newer pack in that folder, then check, review, and update, with no git, cargo, or wasm-tools on `PATH`. It uses the identity spec's `mozaic_command`, and checks that `outdated`, run as devtools runs it, reads the daemon's own data folder.
+- **Window:** look at each page and the Inbox through `scripts/window`.
+- **By hand, on a Mac with no developer tools:** the app starts without Apple's dialog, and `Install…` ends at `Ready to build`.

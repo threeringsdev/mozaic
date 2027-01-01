@@ -1,0 +1,26 @@
+**The Installed list** gets a heading above it, drawn like the Store's, once there is an entry:
+
+- `2 updates · checked Jan 1, 09:12`, `up to date · checked Jan 1, 09:12`, or `not checked yet`
+- with `, 1 couldn't be checked` after the first part when an entry has a `problem`
+- and a quiet `Check for updates` button, with the Store's refresh icon
+
+A row whose extension is `ready` has an `Update` badge in the info tone, unless it needs you for another reason. A filter chip `Updates` shows when there is at least one.
+
+**An extension's page**, when `ready`, has a banner under the header and below a stopped banner:
+
+- Title: `github-prs 0.4.0 is out`
+- Text: `You have 0.3.0. You'll see what changed before anything runs.`
+- Button: `Update…`, which sends `preview-extension-update`
+
+**About** gains two rows for an extension with an entry. `From` is its repository. `Updates` is one of:
+
+| State | Text |
+|---|---|
+| `unchecked` | `Not checked yet` |
+| `current` | `Up to date, checked Jan 1, 09:12` |
+| `ready` | `0.4.0 is out` |
+| `waits` | `0.5.0 is out, but it works with Mozaic >=0.3, and this is Mozaic 0.2.0` |
+| `held` | The sentence, starting with a capital |
+| `failed` | `Couldn't check: <reason>` |
+
+A `ready` or `waits` entry with a `problem` adds `. The last look failed: <reason>`. So an extension with no Update button always says why. Your fork's page shows `0.4.0 of the download under it is out`.

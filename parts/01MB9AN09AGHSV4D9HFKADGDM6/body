@@ -1,0 +1,21 @@
+devtools runs `doctor --building --json` when it starts, and notes what is missing. Until it has, and when nothing is, the pages are as today.
+
+| Where | What happens when something is missing |
+|---|---|
+| New extension | The offer is above the form |
+| `Change it with your agent…`, the command palette, and right-click | The command exits with 4 before it makes a folder. devtools notes the tools, shows `:tools:<package>` with the offer, and answers `Changing extensions needs Rust; Extensions shows how to set it up` |
+| The Add page and the update page | The offer takes the banner's place, when the next step builds or a command exited with 4. devtools sets `needs-tools` for both |
+
+The offer:
+
+- Title: `Making extensions needs Rust`. On the others it starts with `Changing extensions` or `Building this extension`. When Rust is there but something else isn't, it ends with `needs more tools`.
+- Text: `Mozaic builds it on this Mac. Still missing: Rust, wasm-tools.`
+- Buttons: `Install…`, `Check again`, `Not now`
+
+`Not now` goes back to the list or the extension's page.
+
+`Install…` opens a workspace named `Set up Rust` through `OpenTemplate`. It has one terminal that runs `'<MOZAIC_BIN>/mozaic' doctor --building`, which asks before each command. The offer then says `Setting up in the Set up Rust workspace` and `Answer its questions there. This changes when it's done.` devtools looks again every 10 seconds, for up to an hour.
+
+When nothing is missing, `:tools:<package>` says `Ready to build`, with the button you first pressed, and the Add and update pages show their own banner again. devtools also starts the warm build if that setting is on.
+
+What you typed for your agent isn't kept. The Core changes setting `checkout` never reaches the offer, since it makes no copy.

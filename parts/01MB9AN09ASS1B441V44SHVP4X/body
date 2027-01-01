@@ -1,0 +1,6 @@
+`ext add` and `ext update` already take `--expect <id>` and `--json` for prebuilt releases (sources spec). They now take them for a source install too.
+
+- **`--expect <commit>`** refuses any other commit, before building: `github-prs changed after you looked at it: it's at <id> now, not <id>; look at it again`. It isn't `--rev`, which would record a pin.
+- **`--json`** never asks, and makes the last line one JSON object in place of `Run mozaic ext …`. The object and exit codes are the sources spec's, with one more `result`, `build`: waiting for a yes to build, exit code 1. `id` is the full commit. `link` is null unless the repository is on GitHub.
+
+**The Add page** then uses them. `sharing.rs` runs all three source steps with `--json` and reads `result` in place of matching English (`ASKS_TO_ADD` goes). For a source route it remembers the `id`, as the sources spec has it do for a prebuilt one, and passes `--expect` with `--build` and `--yes`. So you add the commit you reviewed.

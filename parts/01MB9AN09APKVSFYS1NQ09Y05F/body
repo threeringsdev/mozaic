@@ -1,0 +1,29 @@
+A new `extensions/devtools/src/updating.rs` has a `follow_updates` loop, like `suggesting::follow_kept`, started in `restarted`. It waits 1 minute, then does two things every 10 minutes.
+
+**1. Look locally**, whatever the setting says. Run `ext outdated --local --json` and compare it with what is known:
+
+- an extension is gone: drop it;
+- `have` is now the known `latest`: it is `current`, so its badge and Inbox line go at once;
+- `have` differs in another way, or the extension is new: check that one;
+- it is `held` now, or no longer: take that in, and check it if it no longer is.
+
+This is how an update, add, pin, or removal from a terminal shows up within 10 minutes.
+
+**2. Check, if one is due.** A full check is due when:
+
+- there has been none, or the last one's time is in the future;
+- the last one was 24 hours ago or more;
+- the last one reached nothing, and was an hour ago or more; or
+- an extension you added is in catalog's `load-problems` with a line the last check didn't have. So a Mozaic update that turns something off is followed by a check within minutes.
+
+A check **reached** something when at least one entry has `reached: true`, or none has `reached: false`. So a deleted repository counts as an answer, and having added nothing counts as done. An automatic check that reached nothing leaves the pages and the Inbox as they were.
+
+**A failed check never replaces what is known.** When an entry was `ready` or `waits` and the new answer is `failed`, it keeps its state, `latest`, and `said`, and gains the failure as `problem`. Only another answer, a removal, or a changed `have` takes it out of `ready`. So one timeout neither withdraws a notice nor raises it twice.
+
+**Setting**, first in the existing group `Keeping extensions current`:
+
+| Key | Default | Label | Help |
+|---|---|---|---|
+| `check-for-updates` | `true` | `Look for updates to extensions you added` | `Once a day, Mozaic asks GitHub, or wherever you added it from, whether each one has a newer version, and tells you on its page and in the Inbox. It never installs one by itself. When this is off, use Check for updates in Extensions.` |
+
+It governs every automatic request, those for a single extension included. `Check for updates` works whatever it says. Adding or updating one from the app is followed by the local look at once.

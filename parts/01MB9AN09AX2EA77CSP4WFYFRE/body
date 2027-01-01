@@ -1,0 +1,5 @@
+Mozaic tells you when an extension you added has a newer version. You see what changed, then update from its page. If a Mozaic update turned an extension off, you are told when a version that fits comes out. Nothing updates by itself.
+
+Changing or making an extension needs Rust. The app says so and offers to install it, instead of failing and leaving a half-made folder.
+
+None of this changes the daemon, the host, or `wit/reactor.wit`.

@@ -1,0 +1,1 @@
+{"format":"workbook.relic-part-fields","version":1,"fields":{"chosen":"It is built and load-checked in staging, and the built files are copied in, with a marker and a copy of the old built files while the folder changes.","status":"decided","title":"How is a source update kept from breaking what you have?"}}

@@ -1,0 +1,5 @@
+- **Offline.** The next automatic try is in an hour. `Check for updates` notes each failure at once. A host that no longer exists looks the same as being offline, so it is tried each hour.
+- **A release is replaced between the review and Update.** `--expect` refuses it, and `Try again` shows the new one.
+- **The repository moved or is gone.** `failed`, with the sources spec's sentence. The extension keeps running.
+- **devtools restarts while updating.** A download is either the old one or the new one. A source install is one of them, or has `mozaic.updating`, and the next update starts again from the old one. The local look after a minute shows which.
+- **Git was removed**, as some macOS upgrades do. Source installs drop out of the list until it is back. Downloads are still checked.

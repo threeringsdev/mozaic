@@ -1,0 +1,2 @@
+- **Everything in catalog.** It splits the `ext` commands away from devtools, and its Inbox lines post macOS notifications.
+- **A new updates extension.** Easy to turn off, but catalog would still have to change to draw the buttons. A setting does the same.

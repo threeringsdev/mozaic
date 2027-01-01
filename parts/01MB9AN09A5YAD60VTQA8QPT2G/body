@@ -1,0 +1,2 @@
+- **`--rev` with the commit.** It records a pin, so later updates would stop.
+- **Keep the reviewed files until you answer.** It needs a place for them and rules for cleaning up. Downloading again and comparing is simpler.

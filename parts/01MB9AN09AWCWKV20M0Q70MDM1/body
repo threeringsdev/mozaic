@@ -1,0 +1,22 @@
+`Update…` opens a page of its own, `:update:<name>`. devtools notes the first stage, asks catalog to `show` the page, then runs the command. The title is `Update github-prs`, and the subtitle `0.3.0 → 0.4.0`.
+
+| Stage | Banner | Buttons |
+|---|---|---|
+| `looking` | `Downloading 0.4.0…` / `Nothing runs until you choose Update.` | none |
+| `asks-to-build` | `Ready to build 0.4.0` with where it's from, its commit, and its build scripts | `Build and review` |
+| `building` | `Building 0.4.0…` / `The first build takes a few minutes.` | none |
+| `asks-to-update` | `Ready to update to 0.4.0` with the whole review | `Update` |
+| `updating` | `Updating to 0.4.0…` | none |
+| `updated` | `Updated to 0.4.0` / `Mozaic loads it within a few seconds.` | `Open its page` |
+| `current` | `github-prs is up to date` | `Open its page` |
+| `failed` | `Couldn't update github-prs`, with `said` | `Try again` |
+
+For a failure, `said` is `0.3.0 is still the one you have.` and the command's last line.
+
+A prebuilt release goes from `looking` to `asks-to-update`, so it has one review. A source install has two, as on the Add page. When there is a `link`, `See what changed on GitHub` is under the banner.
+
+The review is the command's own text: abilities, with `new:` on the added ones, and tool changes. It is the same each time, even when no ability is new.
+
+**After a devtools restart.** devtools reads the review back. At `looking`, `building`, or `updating`, its command was killed, so devtools notes `failed` with `Mozaic restarted while it was working. Try again to see where it is.` Any other stage stays, buttons included, because the `id` is in the review.
+
+**One review at a time.** When the review is about another extension, or there is none, `:update:<name>` shows that extension's ordinary page.

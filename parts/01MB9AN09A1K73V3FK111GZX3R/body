@@ -1,0 +1,4 @@
+- **What is sent.** A check tells GitHub, or the git host, your address and which extensions you added. It sends no version and nothing else about you. A download's check sends no sign-in. A source install's check uses the git sign-in you added it with, when the host asks for one. The setting's help says checks happen, and `docs/your-data.md` lists all of this.
+- **What is trusted.** The release JSON is the author's text. It is size-limited, checked against its schema, and only ever shown. Nothing in it is run. A source check clones, and runs nothing from the clone.
+- **No silent code.** No timer, notice, or agent installs an update. `update-extension` needs the `id` from a review. Another extension could send it, as it can send `add-extension` today; extensions aren't sandboxed.
+- **Installing Rust** runs rustup's script, as `mozaic doctor` does today, after you answer yes in a terminal you can see.

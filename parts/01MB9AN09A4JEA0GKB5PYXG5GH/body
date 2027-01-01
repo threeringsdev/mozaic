@@ -1,0 +1,29 @@
+Nothing in the live folder changes until the new version has been built, checked, reviewed, and agreed to. After that no step builds, so the part that can be cut short takes moments.
+
+**Before the last question**, in the staging clone:
+
+1. Build it, as today.
+2. Run `mozaicd::check_folder` on it, with a compile folder beside the clone. If it fails, stop with its sentence. So a version that builds but can't load never replaces one that runs.
+3. Show the review. Reading the version you have is best effort. If it can't be read, show the whole review without `new:` marks, under `The version you have can't be read, so nothing is marked new.` Tool changes come from the confirmed tools. With none confirmed and nothing readable, every tool is new.
+
+**The built files** are `folds.wasm` and `reactor.wasm`, and for a panel extension also `wit/`, which its build writes from `panel.wit`. Git ignores them, so an update moves them itself. **Putting a set of them in place** copies each file to a temporary name under `.git` and renames it from there, and deletes a live one the set doesn't have. The set stays where it is, so this can be done again.
+
+**After the yes:**
+
+1. Make a new, empty `.git/mozaic-updating/`. Copy the live built files into it, and write `before.json` with the commit, the pin, and the confirmed tools you have now.
+2. Set the git config key `mozaic.updating` to the new commit. That folder counts only while this key is there.
+3. `git reset --hard` to the new commit.
+4. Put the staged built files in place.
+5. Record the commit and confirm the tools, as today.
+6. Remove the key, delete `.git/mozaic-updating/`, and write the extensions workspace.
+
+**Putting the old version back** is always: `git reset --hard` to the commit in `before.json`, put the saved built files in place, record that commit, its pin, and its confirmed tools again, remove the key, and delete `.git/mozaic-updating/`. So source and build go back together, without Rust. It reads `before.json` and not `mozaic.commit`, which step 5 may already have changed. If step 3, 4, or 5 fails, the update does this and says why.
+
+devtools' build watch still rebuilds whichever version is there, as it does after any change.
+
+**When it was cut short**, `mozaic.updating` is still there. `ext update` and `ext outdated` look at it before `untouched`:
+
+- Nothing is changed in the folder, and HEAD is the commit in `before.json` or the one in the key: `ext update` puts the old version back and starts again. So if you then say no to the update, the version you have is whole. `ext outdated` changes nothing and goes on with the commit in `before.json` as `have`, so it says `ready`.
+- Anything else: both say `github-prs's last update was cut short, and its folder has changed since; to put the old version back, run git -C <folder> reset --hard <commit in before.json>, then mozaic ext update github-prs`. In `outdated` this is `held`. After that `git` command the first case applies. This also covers a stop in the middle of step 3.
+
+Until step 5, tools that changed are held back, because they differ from the confirmed ones.

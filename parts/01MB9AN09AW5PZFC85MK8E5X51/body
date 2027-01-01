@@ -1,0 +1,9 @@
+- `mozaic ext update <name>` (`share.rs`) clones, shows the diff and the abilities, and asks twice. Nothing in the app calls it, and nothing checks for updates without running it.
+- It builds the new version in a staging clone for the review. After the last yes it runs `git reset --hard`, records the new commit, confirms the tools, and builds again in the live folder. If that second build fails, the extension is left broken. Git ignores what a build makes, so a reset alone never brings the old build back.
+- It reviews the version you have first, to mark what is new. If that version's WIT can't be resolved, the update stops, even when the new version is the fix.
+- On the Add page, devtools runs `mozaic ext add` three times: bare, with `--build`, and with `--yes` (`sharing.rs`). Each run clones the newest commit, so what is added may not be what you reviewed. devtools recognises success by the English text of the last line.
+- Attention never posts a macOS notification for a line devtools raised. Catalog raises the line for an extension that didn't load (`inbox.rs`), after 30 seconds with no agent busy, and again whenever its `said` changes.
+- `mozaic doctor` installs Rust, but only in a terminal. `--setup --json` leaves Rust out.
+- `mozaic ext customize` and `mozaic ext new` make the folder, run `git init`, and then build. Without git or Rust they fail there, the folder stays, and trying again says it is yours already.
+- Extensions get the login shell's environment as it was when the daemon started. After you install Rust, builds from the app still can't find `cargo` until the daemon restarts. Only `doctor` adds `~/.cargo/bin` itself.
+- The host kills a reactor's processes when the reactor restarts, so a command devtools runs can stop at any point.

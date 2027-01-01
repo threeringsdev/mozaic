@@ -1,0 +1,3 @@
+It is network traffic you didn't ask for each time, so the maintainer may want it off, or asked about first.
+
+Built meanwhile: on, with the setting. Changing it is one line in `extensions/devtools/mozaic.toml`.

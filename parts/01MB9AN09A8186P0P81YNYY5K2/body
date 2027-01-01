@@ -1,0 +1,56 @@
+`mozaic ext outdated [<name>…] [--local] [--json]` looks for newer versions of what you added: each download, and each folder in your extensions folder with `mozaic.added`. It changes nothing, takes no lock, and builds nothing. It exits 0 when it ran, whatever it found. Linked extensions and your own aren't listed.
+
+**A download.** Fetch the latest release's `mozaic-extension.json` as the sources spec says, with steps 1 to 3 of its verification. Never fetch the archive. The release must hold the recorded package. Compare the version and the archive's digest with the install record. For a download added from a folder, read the JSON there; that makes no request.
+
+**A source install.** Run `git ls-remote <origin> HEAD`. If the commit differs, make a shallow clone in `<cache>/checking/<random>`, read its WIT version and `[uses]`, and delete it. It never uses `<cache>/adding`, where a review may be in progress.
+
+**Git never asks.** It runs with `GIT_TERMINAL_PROMPT=0`, `GIT_ASKPASS` and `SSH_ASKPASS` set to `/usr/bin/false`, and `SSH_ASKPASS_REQUIRE=force`. So a passphrase, a password, or an unknown host fails instead of opening a window. It doesn't set `GIT_SSH_COMMAND`, which would replace your own `core.sshCommand`. When the git check below doesn't pass, no git runs and source installs aren't listed.
+
+**Does it fit?** Compare the release's `uses` with the versions on disk, using `extension_wit_dirs_beside` and `uses.rs`, sentences included. A package in the release's `optional` never stops it. Without a `RELEASE`, as in a checkout, the `mozaic` range isn't compared.
+
+**Limits.** Each extension gets 20 seconds, then its `curl` or git is killed. Four are checked at a time, and there is no limit for the whole run, so none is skipped.
+
+**`--local`** makes no request. devtools uses it to notice what you did on the command line.
+
+```json
+{
+  "format": 1,
+  "extensions": [
+    {
+      "name": "kim:github-prs",
+      "folder": "/Users/me/Library/Application Support/Mozaic/installed/kim-github-prs",
+      "from": "https://github.com/kim/github-prs",
+      "have": { "id": "<sha256>", "label": "0.3.0" },
+      "latest": { "id": "<sha256>", "label": "0.4.0" },
+      "state": "ready",
+      "reached": true,
+      "said": null
+    }
+  ]
+}
+```
+
+- `name` is what you pass to `ext update`: the package for a download, the folder name for a source install.
+- `id` is the archive's digest for a download and the commit for a source install.
+- `label` is the version. It is the first 12 characters of `id` when both versions are the same, or when the version can't be read.
+- `latest` is null when nothing was read.
+- `reached` is null when no request was made. It is false when the host couldn't be reached: curl's exit codes for DNS, connection, TLS, and timeout errors, git's messages for the same (run with `LC_ALL=C`), or the 20 seconds passing. Any answer is true, a 404 or a refused sign-in included.
+
+| `state` | When | `said` |
+|---|---|---|
+| `unchecked` | `--local`, and not `held` | null |
+| `current` | Nothing newer | null, or `the latest release is 0.2.0, older than the 0.3.0 you have` |
+| `ready` | Newer, and its ranges fit | null, or `release v0.3.0 was changed after you installed it` |
+| `waits` | Newer, but its ranges don't fit | `it works with Mozaic >=0.3, and this is Mozaic 0.2.0` |
+| `held` | You or Mozaic keep it where it is; no request is made | one of the sentences below |
+| `failed` | It couldn't be checked | the reason, in one line |
+
+The `held` sentences:
+
+- `it's pinned at v0.3.0; mozaic ext update kim:github-prs --rev <tag> moves it`
+- `it has changes of yours that an update would lose` (a source install)
+- `Mozaic ships kim:queue now, so this download is off; mozaic ext remove kim:queue takes it away`
+
+A release that holds another package is `failed`: `its release now holds kim:other, not kim:github-prs`.
+
+Without `--json` it prints a line for each, such as `kim:github-prs 0.3.0 → 0.4.0: mozaic ext update kim:github-prs`, or `you haven't added anyone's extensions`.

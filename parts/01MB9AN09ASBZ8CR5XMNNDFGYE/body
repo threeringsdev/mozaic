@@ -1,0 +1,19 @@
+**Requests.** All go in `not-tools`, so your agent can't send them.
+
+| Request | Runs | Risk |
+|---|---|---|
+| `check-updates() -> result<string, string>` | `ext outdated --json` | `sends-out`, `Asks where your extensions came from about updates` |
+| `preview-extension-update(name) -> result<_, string>` | `ext update <name> --json` | `sends-out`, `Downloads an extension` |
+| `build-extension-update(name, id) -> result<_, string>` | `ext update <name> --build --json --expect <id>` | `sends-out`, `Builds someone's code` |
+| `update-extension(name, id) -> result<_, string>` | `ext update <name> --yes --json --expect <id>` | `sends-out`, `Updates someone's extension` |
+| `check-building-tools() -> result<_, string>` | `doctor --building --json` | none |
+| `install-building-tools() -> result<_, string>` | opens a terminal | `sends-out`, `Installs Rust on your Mac` |
+
+`name` is the JSON's `name`. So the three update requests take `<namespace>:<name>` for a download as well as a folder's name for a source install; the sources spec lists them among the requests whose names may hold a colon. The three update requests answer as soon as the work starts, and results go to the page, because a download can outlast the 300 second limit on an answer. Only one runs at a time; another gets `Mozaic is still updating github-prs; try again when it's done`.
+
+**Facts**, on `mozaic:devtools`:
+
+- `updates-checked { at: u64, reached: bool, problems: list<string> }`, for each full check. `problems` holds the `load-problems` lines at that time.
+- `updates-told { ids: list<string> }`. Each is the name, a space, and the `id`. It keeps only those still `ready`.
+
+One query, `update-checks`, reads both back after a restart, and is in `not-tools`. devtools doesn't keep the entries. Catalog does, and devtools reads them from there.

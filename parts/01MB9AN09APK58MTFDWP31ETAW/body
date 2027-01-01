@@ -1,0 +1,25 @@
+**Updates.** devtools raises one info line, key `extension-updates`, for every `ready` entry whose folder holds a loaded extension.
+
+- One: `github-prs has an update: 0.4.0`, with `Update…`
+- Two: `github-prs and queue have updates`, with `Open Extensions`
+- More: `3 extensions have updates`, with `Open Extensions`
+
+It is raised when the set holds an `id` that isn't in `updates-told`, so a version you dismissed doesn't come back. When you update some of them, it is raised again with new words only if attention's `signals` query still has it; devtools' `world optional` gains `mozaic:attention/queries`. It is cleared when none is left. It never posts a macOS notification.
+
+**An extension that is off.** Catalog already raises a line for it, so there is no second one. When an update is `ready`:
+
+- The line becomes `queue is turned off: 0.4.0 is out`, and `Update…` comes first. The title before the colon is whatever the line says today.
+- `Issue.said` gains the new version, so `inbox::plan` raises it again even if you dismissed it, since there is now something to do. Like catalog's other lines it waits for your agents to be quiet, and it may post a macOS notification.
+
+**Its page** adds one sentence to the banner, for any reason it didn't load, not only a range:
+
+| State | Sentence | Buttons |
+|---|---|---|
+| `ready` | `0.4.0 is out.` | `Update…`, then `Fix it with your agent`, `Open its folder` |
+| `waits` | `0.5.0 is out, but it doesn't fit either: it works with Mozaic >=0.3, and this is Mozaic 0.2.0.` | As today |
+| `current` | `There was no newer version on Jan 1, 09:12.` | As today |
+| `held` | `Mozaic didn't look for a newer version: it's pinned at v0.3.0; mozaic ext update kim:github-prs --rev <tag> moves it.` | As today |
+| `failed` | `Mozaic couldn't look for a newer version: <reason>.` | As today |
+| `unchecked` | None | As today |
+
+The update works on a broken extension: reading the version you have is best effort for downloads and source installs alike. Both run the load check before the review, so a version that can't load is refused and nothing changes.
