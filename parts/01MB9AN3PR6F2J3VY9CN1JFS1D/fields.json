@@ -1,1 +1,1 @@
-{"format":"workbook.relic-part-fields","version":1,"fields":{"title":"8. Update an extension from its page"}}
+{"format":"workbook.relic-part-fields","version":1,"fields":{"needs":["7. Extensions says when an update is out","4. Source installs take in only what you reviewed","2. The app offers to install Rust"],"title":"8. Update an extension from its page"}}
