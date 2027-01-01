@@ -47,6 +47,7 @@ describe("the checks a change needs in CI", () => {
     "wit/ui.wit",
     "app/src/generated/ui.ts",
     "app/test/fixtures/frame.json",
+    "app/packaging/release.json",
     "packages/wit-json/src/index.ts",
     "packages/wit-json/test/generated/shapes.ts",
     "crates/mozaic-witgen/tests/fixtures/shapes.json",

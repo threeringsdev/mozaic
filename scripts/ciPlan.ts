@@ -9,6 +9,7 @@ const KNOWN: readonly (readonly [RegExp, Checks])[] = [
   [/^app\/(src\/generated|test\/fixtures)\//, BOTH],
   [/^packages\/wit-json\//, BOTH],
   [/^crates\/mozaic-log\/src\/lib\.rs$/, BOTH],
+  [/^app\/packaging\/release\.json$/, BOTH],
   [/^(app|packages)\//, WINDOW],
   [/^scripts\/[^/]+\.ts$/, WINDOW],
   [/^\.claude\/.*\.json$/, WINDOW],

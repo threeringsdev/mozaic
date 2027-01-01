@@ -8,6 +8,7 @@ import {
   manifest,
   notes,
   requirement,
+  SIGNED,
   signatureProblems,
   versionFrom,
 } from "../../scripts/release.ts"
@@ -72,6 +73,10 @@ describe("what a release's signatures must be", () => {
 
   it("is the requirement the update helper checks too", () => {
     expect(`${requirement(identity)}\n`).toBe(read("app/test/fixtures/requirement.txt"))
+  })
+
+  it("is asked of every program in the app, the update helper too", () => {
+    expect(SIGNED).toEqual(["mozaicd", "mozaic", "mozaic-pty", "mozaic-update"])
   })
 
   it("passes a program with the hardened runtime and our team", () => {
@@ -149,6 +154,18 @@ describe("the release workflow", () => {
     expect(before).toContain('branches: ["release-try/**"]')
     expect(before).toContain("workflow_dispatch:")
     expect(workflow).not.toContain("pull_request")
+  })
+
+  it("puts the update helper in what both a release and a try are made from", () => {
+    const steps = [
+      "scripts/package build\n",
+      "cargo build --release -p mozaic-update\n",
+      "cp target/release/mozaic-update target/sdk/target/release/\n",
+      "tar -cf built.tar target/sdk ",
+    ]
+    const places = steps.map((step) => jobs.build?.indexOf(step) ?? -1)
+    expect(places).not.toContain(-1)
+    expect(places).toEqual(places.toSorted((one, other) => one - other))
   })
 
   it("signs and publishes only for a pushed tag, and tries otherwise", () => {

@@ -53,6 +53,10 @@ jobs:
         env:
           MOZAIC_VERSION: ${{ steps.release.outputs.version }}
         run: scripts/package build
+      - name: Add the update helper, which is only in released apps
+        run: |
+          cargo build --release -p mozaic-update
+          cp target/release/mozaic-update target/sdk/target/release/
       - name: Pack it, since an artifact loses which files are programs
         id: pack
         run: |

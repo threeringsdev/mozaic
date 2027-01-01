@@ -251,6 +251,7 @@ const NOT_COMPILED_INTO_EXTENSIONS = [
   "mozaic-test",
   "mozaic-testing",
   "mozaic-fold-test",
+  "mozaic-update",
 ]
 
 const SHARED_TYPES_PATHS = [

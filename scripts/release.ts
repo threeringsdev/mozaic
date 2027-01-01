@@ -14,7 +14,7 @@ const REPOSITORY = path.join(import.meta.dirname, "..")
 const IDENTITY: Identity = JSON.parse(readFileSync(path.join(REPOSITORY, "app/packaging/release.json"), "utf8"))
 
 export const PROGRAMS = "Contents/Resources/sdk/target/release"
-const SIGNED = ["mozaicd", "mozaic", "mozaic-pty"]
+export const SIGNED = ["mozaicd", "mozaic", "mozaic-pty", "mozaic-update"]
 const ARCH = "arm64"
 
 const FUSES = {
