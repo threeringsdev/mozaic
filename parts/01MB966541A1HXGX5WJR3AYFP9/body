@@ -1,0 +1,13 @@
+1. Open **Keychain Access**. If macOS offers Passwords instead, choose **Open Keychain Access**.
+2. On the left choose the **login** keychain, then the **My Certificates** tab.
+3. Find **Developer ID Application: Dylan Goings (VNRB88RSAG)**. It must have a small arrow that opens to show a private key. If there is no arrow, stop: the key is on another Mac, and the export has to be done there.
+4. Right-click the certificate itself, not the key under it, and choose **Export**.
+5. Choose the format **Personal Information Exchange (.p12)** and save it as `mozaic-signing.p12` in your Downloads folder.
+6. Make a new, long password in your password manager and use it when asked. macOS then asks for your login password to allow the export.
+
+Put the certificate and its password in GitHub. The second command asks you to paste the password:
+
+```sh
+base64 -i ~/Downloads/mozaic-signing.p12 | gh secret set MACOS_CERTIFICATE_P12 --env release --repo threeringsdev/mozaic
+gh secret set MACOS_CERTIFICATE_PASSWORD --env release --repo threeringsdev/mozaic
+```

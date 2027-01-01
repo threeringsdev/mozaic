@@ -1,0 +1,7 @@
+```sh
+gh secret list --env release --repo threeringsdev/mozaic
+```
+
+It should list five names: `MACOS_CERTIFICATE_P12`, `MACOS_CERTIFICATE_PASSWORD`, `APPLE_API_KEY_P8`, `APPLE_API_KEY_ID` and `APPLE_API_ISSUER`. GitHub never shows the values again.
+
+Put the `.p12`, its password and the `.p8` in your password manager, then delete both files from Downloads and empty the Trash.

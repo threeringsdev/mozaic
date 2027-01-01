@@ -1,0 +1,5 @@
+Every signed Mac app has an ID that can't change later without losing its permissions and its updates. The first release needs a final answer. Tell the agent which one you want:
+
+- `com.dgoings.mozaic`: a domain you own, and it matches the certificate, which is in your own name. **Recommended.**
+- An ID under a domain that belongs to Three Rings, if you have one and expect to move to a certificate in its name.
+- `com.autumn-air.mozaic`, the ID upstream uses. Not recommended: macOS would treat your build and Autumn's as the same app with two signers.

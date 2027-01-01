@@ -1,0 +1,10 @@
+Release builds of Mozaic are made by GitHub Actions in `threeringsdev/mozaic`. To sign and notarize them, GitHub needs two things only you can get from Apple: your signing certificate with its private key, and a notary key. This takes about 15 minutes. Nothing else waits on it until the first release candidate, so do it when it suits you.
+
+Already done for you, so you don't need to set these up:
+
+- The `release` environment in the repository. Only tags that start with `v` can use it, and every run that uses it waits for your approval.
+- A tag rule: only the organization's owners can create, move or delete tags that start with `v`.
+
+Your keychain already holds the certificate `Developer ID Application: Dylan Goings (VNRB88RSAG)`, so you don't need to make a new one.
+
+Run the commands in a normal terminal, not through an agent, so no agent sees the values. Each command reads its value from a file or asks for it, so nothing secret is kept in your shell history.
