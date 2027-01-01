@@ -1,0 +1,18 @@
+In `main.ts`, after `app.whenReady()` and before `started(openWindow)`, an installed window that isn't a test window calls `updateHook`. It runs the bundled `mozaic-update next` with the resolved folders and a 15-second limit.
+
+`next` says, first match wins:
+
+1. `wait`, when `update.json` exists and `update.lock` is held.
+2. `resume`, when `update.json` exists and the lock is free.
+3. `apply`, when a version is staged, it is higher than the installed one, and the last outcome isn't `not-applied`, `rolled-back`, or `rollback-incomplete` for it. Without that last rule, a failure would reopen Mozaic, which would try again, in a loop. It also needs `outcome.json` and `skipped.json` to be readable, when they are there.
+4. `open`.
+
+`download.lock` never matters here. `update.lock` held without `update.json` means checks or the last moment of a download, so it doesn't either.
+
+What the hook does:
+
+- **`open`**, an error, or the limit: open as usual.
+- **`apply`** or **`resume`**: run `apply --when-quiet` or `resume`, for at most 60 seconds. On `started`, wait as below. On `finished`, open as usual. Otherwise ask `next` once more: on `wait`, wait; on `resume`, a run is still unfinished, so show `Mozaic couldn't finish its last update`, with the helper's sentence or `The log is <path of update.log>.`, and one button, `Quit`; on anything else, open as usual.
+- **`wait`**: show the small window from the slow first start, with `Updating Mozaic` and `It opens again by itself.` Ask `next` each second, and relaunch when it no longer says `wait`. Never start a daemon here. During an `apply` the helper closes this window first and opens the new app at the end.
+
+**The limit for waiting** is 15 minutes. The longest run, with a full rollback, takes about 13. Then show a message, `Mozaic is still updating`, with `Something may be wrong. The log is <path of update.log>.` and one button, `Quit`.

@@ -1,0 +1,43 @@
+Write these first. None needs a certificate, the network, or a built extension.
+
+**The fakes.** The library takes a `World`: the repository address, signature requirement, folders, limits, and clock. Only the binary fills it from `release.json`. Tests use limits of milliseconds, a local HTTP server as the release server, and an ad-hoc signed `Mozaic.app` in a temporary folder, with the requirement `identifier "test.mozaic"`. One Rust example, `fake_app`, stands in for the window, `mozaicd`, and `mozaic`, chosen by its file name. A file beside it says how to act: answer, answer late, exit, exit with 75, never answer, say the wrong version, have a stuck writer, or ignore SIGTERM. The fake daemon holds `daemon.lock` and can add a line to its database.
+
+**`crates/mozaic-update/tests`**
+
+- **Success**, and each failure row of the steps, with the old app and databases byte for byte as before.
+- **The locks.** During a slow download, `next` says `open`. After a success with the daemon still running, `update.lock` can be taken and `next` says `open`. Two runs at once. A daemon started during the swap exits with 75.
+- **Cut off.** Kill the helper at each step, then `resume`. With a daemon that answers late, `resume` starts no second one. After each part of a rollback, `resume` ends with the old app. After the restored daemon has recorded something, it is still there.
+- **Whose daemon.** From another path, a newer one, and one that holds the lock but doesn't answer: nothing is stopped.
+- **Quiet.** Each row of its table, a hang, and the sentence of `mozaic`, pinned.
+- **Fetching.** Changed bytes, a wrong identifier, a lower version, an archive name with `..`, and a cut download that continues. Counting requests for the zip: two looks at a bad release download it once, a macOS too old and a staged version not at all, and `--retry` once more.
+- **A failed version isn't tried again by itself.** After `not-applied`, `rolled-back`, and `rollback-incomplete`, each also with that version staged again, `next` says `open`. After a `rollback-incomplete`, `staged/` is empty and the old app is in `kept/`.
+- **Another Mozaic.** A fake daemon from another path takes the lock just before the new daemon does. An update ends in well under the step's limit as `rolled-back`, with the old app in place, that daemon still running, and the databases as it left them. A go-back ends as `rollback-incomplete` with the newer databases in `kept/`.
+- **Files from another version.** Each file in `versions/` with an extra field works as without it. Each one broken, and with `format` 2, does what its row says. An unreadable `update.json` with a whole app, with an app that fails its check, and with `log.sqlite` gone: the databases are never changed. A cut-off run is finished by the copy it names, and by the bundled helper when that copy is gone or not ours.
+- **Going back.** With 0.2.2 staged, go back from 0.2.1 to 0.2.0 and reopen: `next` says `open`, and the next `fetch` stages 0.2.2 again. Go back, then update: what was put aside is still there byte for byte. Go back, then return. A go-back that doesn't start. `forget`.
+- **Reopening.** No window running means none opened.
+
+**Others**
+
+- **`app/test/release.test.ts`:** tags, channel, manifest, the requirement, bundle arguments, that `sign` and `try` both set `MOZAIC_VERSION`, and that `sign` and `publish` run only for a tag.
+- **`app/test/updateHook.test.ts`,** with a fake clock: each answer of `next`, a hang, a refusal, `finished`, `resume` a second time, and the 15-minute message.
+- **The extension.** Fold tests for each row, several rows at once, and the order. Reactor tests with a fake helper: a `not-applied` while waiting causes no second `apply`; an `other` refusal ends waiting and `busy` doesn't; a restored log with `quiet-wanted` doesn't wait; an old `quiet-wanted` doesn't install a later version; turning `check` off and leaving `prerelease` each run `discard`.
+- **`mozaic-host/tests/reactors.rs`:** a process in its own session outlives its extension.
+
+### Check by hand on the first release candidate
+
+Publish `v0.2.0-rc.1` once story 2 is in, and install it on a Mac that has never run Mozaic.
+
+1. Notarization accepts the DMG's signature timestamp and every binary.
+2. The DMG opens with no warning, offline too.
+3. Terminals, Claude, `mozaic_run_script`, and `osascript` from a terminal work under the hardened runtime.
+4. `releases/latest` ignores it.
+
+### Check by hand on the first two with the updater
+
+Publish two release candidates once story 7 is in, and update from one to the other on that Mac.
+
+1. The `prerelease` channel finds the second.
+2. The window closes on SIGTERM, also with a dialog open.
+3. macOS doesn't ask about App Management when the helper swaps the app. If it does, write down what it says and what happens after "Don't Allow".
+4. After an update, macOS's folder-access questions name Mozaic, not `mozaic-update`, and earlier answers still hold. If not, the helper must open the app and let it start the daemon.
+5. Terminals opened before the update still work after it.

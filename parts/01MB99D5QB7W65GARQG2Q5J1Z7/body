@@ -1,0 +1,12 @@
+| File | Where | What |
+|---|---|---|
+| `scripts/package`, `app/package.json` | Upstream | Stages, arguments, `signIgnore` |
+| `.github/workflows/release.yml` | Fork | The release jobs |
+| `app/packaging/release.json` | Fork | The only place with the app's identity |
+| `scripts/release.ts`, `app/test/release.test.ts` | Fork | Tag, manifest, and checks; run with bun, as `scripts/deploy.ts` is |
+| `docs/releasing.md` | Fork | Steps for a release, and for making each secret |
+| `crates/mozaic-update/` | Fork | The helper: a library and the binary `mozaic-update` |
+| `extensions/updater/` | Fork | The extension, package `mozaic:updater` |
+| `app/src/main/updateHook.ts` | Fork | The hook, called from a few lines in `main.ts` |
+
+`release.json` holds `{"bundleId": "dev.threerings.mozaic", "teamId": "VNRB88RSAG", "repository": "threeringsdev/mozaic"}`. The helper compiles it in with `include_str!`, and `scripts/release.ts` reads it.

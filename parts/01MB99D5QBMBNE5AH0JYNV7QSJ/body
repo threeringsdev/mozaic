@@ -1,0 +1,2 @@
+- **Squirrel, through Electron's `autoUpdater` or electron-updater.** It doesn't know about `mozaicd`, has no database step or health check, and installs at the next start even if Claude is busy.
+- **A shell script.** macOS guards apps in Applications by the signer of the program that changes them.

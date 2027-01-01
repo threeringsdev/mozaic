@@ -1,0 +1,1 @@
+Options: (a) no, turning `check` off is enough, since it also throws away what was downloaded; (b) a third setting, `install = "next opening" | "only when I ask"`. Recommended and built: (a).

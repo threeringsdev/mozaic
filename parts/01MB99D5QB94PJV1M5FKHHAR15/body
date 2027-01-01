@@ -1,0 +1,50 @@
+`release.yml` runs on tags `v*`, on branches `release-try/**`, and on `workflow_dispatch`, never on a pull request. Only a tag makes a release. The other two are tries, without secrets. GitHub offers `workflow_dispatch` only once the file is on `main`, so the branch is how a change to the workflow is tried before it merges. Actions are pinned to commits. Jobs have `contents: read` unless stated. No build cache is used.
+
+**Job `build`** (`${{ vars.MACOS_RUNNER || 'macos-15' }}`, 90 minutes, no secrets)
+
+1. `bun scripts/release.ts version` checks that the tag is `v` plus a semantic version and that its commit is on `main`. A try skips both checks and uses `0.0.0-try.<run number>`. The answer is the job output `version`.
+2. Install the Rust toolchain, `wasm-tools`, bun 1.4.0, packages with `--ignore-scripts`, and Electron.
+3. `MOZAIC_VERSION=<version> scripts/package build`
+4. From story 3 on: `cargo build --release -p mozaic-update`, then copy the binary to `target/sdk/target/release/`.
+5. Make one tar of the three outputs, since artifacts lose file modes. Upload it, and give its sha256 as a job output.
+
+**Job `sign`** (`macos-15`, GitHub's own runner because it holds secrets; 60 minutes, environment `release`, tags only)
+
+The job sets `MOZAIC_VERSION: ${{ needs.build.outputs.version }}` for every step.
+
+1. Check out the same commit, install packages and Electron, then check the tar's sha256 and unpack it.
+2. Run `scripts/package bundle` with the arguments below. This step gets the certificate and the notary key. Its version check comes before any work on the DMG.
+3. Notarize the DMG with `xcrun notarytool submit --wait`, then `xcrun stapler staple` it. This step gets only the notary key.
+4. `bun scripts/release.ts verify <app> <dmg>`.
+5. `bun scripts/release.ts smoke <app>`.
+6. Make the zip from the stapled app: `ditto -c -k --sequesterRsrc --keepParent`.
+7. Write `manifest.json` and `SHA256SUMS`, and upload the files.
+
+**Job `publish`** (`ubuntu-latest`, `contents: write`, no environment) checks `SHA256SUMS`, then runs `gh release create <tag> --repo <repo> --draft --verify-tag --generate-notes --notes <text>`, with `--prerelease` for a prerelease tag. The text says how to install the DMG, and, until story 6 is in, that this version doesn't update itself, so you install the next one the same way: quit Mozaic and drag the new app over the old one. From story 5 on it also says how to go back. It is its own job so the certificate is never beside a token that can write.
+
+**Job `try`** (tries only, same runner as `build`) replaces `sign` and `publish`, and sets `MOZAIC_VERSION` the same way. It bundles with an ad-hoc signature and `-c.mac.notarize=false`. Then it signs the binaries in `sdk/target/release` again with `codesign --force --sign - --options runtime` and the app's entitlements, signs the app again, and runs `smoke`. This tests the hardened runtime without a certificate.
+
+Arguments to `bundle`: `-c.appId=<bundleId> -c.forceCodeSigning=true -c.dmg.sign=true -c.buildVersion=<run number>`, and fuses that turn off `runAsNode`, `enableNodeOptionsEnvironmentVariable`, and `enableNodeCliInspectArguments`, and turn on `enableEmbeddedAsarIntegrityValidation` and `onlyLoadAppFromAsar`. `try` leaves out the two signing ones.
+
+**`verify`** fails unless all of these hold:
+
+- `codesign --verify --deep --strict` passes with the requirement in "Checking an app", which `release.ts` makes from `release.json`. The helper later checks the same one.
+- `spctl --assess --type execute` passes, and `xcrun stapler validate` passes for the app and the DMG.
+- `mozaicd`, `mozaic`, `mozaic-pty`, and, from story 3 on, `mozaic-update` are there, each with the `runtime` flag and the right team.
+- The app's version equals the tag's.
+
+**`smoke`** starts the app's `mozaicd` on temporary folders, waits up to 180 seconds for the version header, and runs `mozaic health` and one `mozaic_run_script`.
+
+### Secrets
+
+All are in the `release` environment. It already exists, allows only `v*` tags, and waits for its required reviewer. A tag rule already lets only the organization's owners push `v*`. These five secrets are all a release needs; nothing else has to be set up on GitHub.
+
+| Secret | Given to the step as |
+|---|---|
+| `MACOS_CERTIFICATE_P12` (base64) | `CSC_LINK` |
+| `MACOS_CERTIFICATE_PASSWORD` | `CSC_KEY_PASSWORD` |
+| `APPLE_API_KEY_P8` | Written to a `0600` file in `$RUNNER_TEMP`, its path in `APPLE_API_KEY`, then deleted |
+| `APPLE_API_KEY_ID` | `APPLE_API_KEY_ID` |
+| `APPLE_API_ISSUER` | `APPLE_API_ISSUER` |
+
+The owner adds these by hand, from the steps in `docs/releasing.md`. A try needs none of them, so story 2 can be built and merged before they are there.

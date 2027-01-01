@@ -1,0 +1,72 @@
+**Checks, before anything changes.** Any failure exits 1. Cheap ones come first, because the extension asks every 10 seconds while it waits.
+
+1. Take `update.lock`. If `update.json` exists, an earlier run was cut off: do what `resume` does instead, and nothing more.
+2. Check the place: a real `.app`, not under `/AppTranslocation/`, a folder you can write, and on the same disk as `versions/` (`renamex_np` can't cross disks).
+3. A version is staged and is higher than the installed one; or, for `go-back`, the kept one has an app.
+4. The daemon may be stopped, and with `--when-quiet` is quiet.
+5. Check the staged or kept app.
+6. No other user on this Mac has this app open, and 2 GB is free.
+7. For a go-back, delete `staged.json` and then `staged/`, so that no newer version installs itself when Mozaic opens again. Write `update.json` with step `quitting`, then print `started`.
+
+**The steps.** Each is written to `update.json` before it begins.
+
+| Step | What | Limit | If it fails |
+|---|---|---|---|
+| 1 `quitting` | Find your processes whose path is exactly `<app>/Contents/MacOS/Mozaic` with `ps`, as above. Set `reopen` if there was one, or if this is a go-back. Send SIGTERM and wait. | 20 s | Not applied |
+| 2 | Look at the daemon again, send SIGTERM, and wait for the process to exit. The socket file goes away earlier and proves nothing. Take `daemon.lock`. | 30 s | Not applied |
+| 3 `backing-up` | Empty `undo/`. Clone `log.sqlite` and `content.sqlite` with their `-wal` and `-shm`, and `settings.toml`, into it. | 120 s | Not applied |
+| 4 `swapping` | Exchange the new and installed apps with `renamex_np` and `RENAME_SWAP`. Delete `staged.json`. Move the old app to `undo/`. For a go-back, put the kept databases and settings in place. | | Before the exchange: not applied. After: roll back |
+| 5 | Check the app where it now is. Its version must be `to`. | 60 s | Roll back |
+| 6 `starting` | Let go of `daemon.lock`. Start the new `mozaicd` in its own session, and write its pid and start time at once. Wait for a daemon from this app with version `to`, ignoring build metadata. | 180 s. At once if it exits with anything but 75, or if the daemon that holds `daemon.lock` or answers isn't from this app. | Roll back |
+| 7 `answered` | The new `mozaic health` says `writer ok` | 30 s | Roll back |
+| 8 | Make `undo/` a kept version, write the outcome, delete `update.json`, and reopen | | |
+
+- **Starting** follows the rule for exit 75 in the identity spec: another daemon got there first, so look at whose it is. One from this app counts, once it says the right version. One from elsewhere, such as a checkout whose launcher tried again just then, never will, so the run waits for its own daemon to exit, which it does at once when the lock is taken, and then rolls back.
+- **Putting databases in place** always means: delete the current ones with their `-wal` and `-shm`, `log.sqlite` first, then clone the saved ones, `log.sqlite` last. Nothing is moved, so it can be done again, and while `log.sqlite` is there the databases are one whole set. `settings.toml` is written only when it differs, through a link if it is one.
+- **Reopen** runs `/usr/bin/open <app>`, with `--env` for each folder that isn't the default. It does so only when `reopen` is set and no window of this app is running; a waiting window starts itself again. If you closed Mozaic while it waited for quiet, the new daemon runs and no window opens. The chip tells you next time.
+- **Not applied:** let go of `daemon.lock`, start the installed daemon again if step 2 stopped it, write the outcome, delete `update.json`, and reopen.
+- **The daemon's environment** is clean: `HOME`, `USER`, `LOGNAME`, `SHELL`, `TMPDIR`, `LANG`, `SSH_AUTH_SOCK`, and the system `PATH`. A `MOZAIC_` folder variable is added only when that folder isn't the default.
+
+**Roll back** has two steps, so each can be done again safely.
+
+1. `rolling-back`:
+   - Stop the new daemon, whether or not it ever answered: the recorded pid if that process is alive with the same start time, and whoever holds `daemon.lock`, if it is from this app. SIGTERM, 30 seconds, then SIGKILL. Take `daemon.lock`.
+   - Put the databases and settings from `undo/` in place.
+   - Exchange the apps back, only if the app saved in `undo/`, or still where the new one came from, has version `from`. Once they are back, that place holds the new app, so a second try does nothing.
+2. `restored`, written before the old daemon may start:
+   - Let go of `daemon.lock`. Start the old daemon unless one answers or another Mozaic holds the lock, and wait up to 180 seconds.
+   - After an update, add `to` to `skipped.json`, and delete `staged.json` if it is still there and the new app, in `undo/` or `staged/`. After a go-back, move the app to its kept folder again.
+   - Write the outcome `rolled-back`, delete `undo/` and `update.json`, and reopen.
+
+**When another Mozaic took the lock.** If this is an update, every daemon the run started exited with 75, and the lock's holder isn't from this app, then the new version never touched the data. Step 1 then only exchanges the apps back. It stops no daemon, takes no lock, and leaves the databases and settings alone, because the other daemon is using them. Step 2 goes on as usual, with the reason `Another Mozaic started on this data.` A go-back can't do this, since its older databases are already in place; it ends as `rollback-incomplete`, which keeps the newer ones.
+
+If a part of `rolling-back` fails, or the old daemon doesn't answer, the outcome is `rollback-incomplete`:
+
+- `undo/` moves to `kept/`, marked so that no update deletes it. If the old app is still where the new one came from, it goes there too.
+- After an update, add `to` to `skipped.json`, and delete `staged.json` and what is left in `staged/`. So the next opening doesn't try the same version again.
+- Write the outcome, delete `update.json`, and reopen, so the app's own error shows.
+
+**`resume`** runs when `update.json` exists and the lock is free. It skips the checks.
+
+| Step found | What it does |
+|---|---|
+| `quitting`, `backing-up`, or `swapping` with version `from` installed | Delete `undo/`, write `not-applied` with `It was cut off before anything changed.`, and print `finished` |
+| `swapping` with version `to` installed | Take `daemon.lock`, finish step 4, and go on from step 5 |
+| `starting` | Look for the recorded daemon and for the holder of `daemon.lock`. If one from this app is running, wait for it in step 6. If the holder is from elsewhere, roll back. Start one only if there is none. |
+| `answered` | Count it as success. Work may have been recorded since. |
+| `rolling-back` | Do that step again from its start |
+| `restored` | Do that step again. It never touches the databases, so what the old daemon has recorded since stays. |
+| Unreadable | See below |
+
+**An unreadable `update.json`.** `resume` changes neither the apps nor the databases. It checks that the installed app is whole: it passes "Checking an app", and `log.sqlite` and `content.sqlite` are in the data folder.
+
+- **Whole:** move `undo/` to `kept/`, marked as above, unless it is empty. Rename `update.json` to `update.unreadable.json`. Write the outcome `rollback-incomplete` with no `from` or `to`, and print `finished`, so Mozaic opens as usual and says where the data from before is.
+- **Not whole:** change nothing, and refuse with `Mozaic can't tell how far its last update got, so it changed nothing. Its log is <path of update.log>.`
+
+**`go-back`** adds `from` to `skipped.json` when it succeeds, and deletes the kept folder it used. What it replaced is kept, so you can return to it.
+
+The older version's helper installs each newer release. And the files in `versions/` are read by helpers of other versions than the one that wrote them. So every release must keep:
+
+- the places of `mozaicd` and `mozaic`, the version header, `daemon.lock`, and `writer ok`;
+- the names, fields, and steps of the files in `versions/`, and the layout of `kept/`, `undo/`, and `staged/`; and
+- the arguments of `mozaic-update run`, and the line it prints.

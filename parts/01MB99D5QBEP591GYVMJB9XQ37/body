@@ -1,0 +1,28 @@
+`mozaic-update` ships in `Contents/Resources/sdk/target/release`, and finds the app from its own path. Every command takes `--data`, `--config`, and `--cache`. Left out, each is the installed app's default folder, so a person can run it in Terminal with none. Its log is `~/Library/Logs/Mozaic/update.log`, beside `mozaicd.log`. Each command prints one line of JSON on stdout.
+
+| Command | What it does | Prints |
+|---|---|---|
+| `fetch --channel <c> [--retry]` | Looks for a version, downloads, checks, and stages it | `{"found": "0.2.1", "staged": "0.2.1"}`, each `null` when there is none |
+| `discard` | Throws away the staged version | `{}` |
+| `next` | Says what a starting window should do. Only reads files, and never what is inside `update.json`. | `{"do": "open"}`, `"apply"`, `"wait"`, or `"resume"` |
+| `apply --now` or `--when-quiet` | Installs the staged version | `{"started": "0.2.1"}` |
+| `resume` | Finishes a run that was cut off | `{"started": "0.2.1"}`, or `{"finished": true}` when nothing is left to do |
+| `go-back [<kept id>]` | Returns to a kept version, by default the one before the last update. Asks first in a terminal. | `{"started": "0.2.0"}` |
+| `forget <kept id>` | Deletes a kept version and its data | `{}` |
+| `status` | What is installed, staged, skipped, and kept, the last outcome, and the step of a run | One object |
+
+Exit 0 means done, or taken over. Exit 1 means refused with nothing changed, and prints `{"problem": "<sentence>", "kind": "busy" | "updating" | "other"}`. Exit 2 is a usage error.
+
+**How a run starts.** `apply`, `resume`, and `go-back` clone the helper into `versions/helper/` under a new name, and start that copy.
+
+When `update.json` exists, an earlier run was cut off, and the app now in place may hold another version's helper than the one that began it. So all three then start the copy named in `update.json`, as `run resume`, if it is still there and signed by our team. Only otherwise do they clone their own.
+
+The copy is started with one internal command:
+
+`mozaic-update run <apply | resume | go-back> --app <path> [--when-quiet] [--kept <id>]` and the three folders.
+
+- The copy starts in a new session (`setsid` before it runs), with input from `/dev/null`, errors to the log, and its output on a pipe.
+- The copy alone takes the lock, deletes the other copies, makes every check, prints the line, and then points its output at the log too.
+- The first process passes the line on and exits. If the pipe closes with no line, it says `The update helper stopped. Its log is <path>.`
+
+So one process holds the lock from the first check to the end, and never hands it over. Rust opens files close-on-exec. What the copy starts gets only stdin, stdout, and stderr, so `mozaicd` can't keep the lock after the helper is gone.

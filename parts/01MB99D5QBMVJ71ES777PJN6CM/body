@@ -1,0 +1,32 @@
+All in `<data>/versions/`, mode `0700`. JSON files are written to a temporary name, then renamed. Each has `"format": 1`; the rules are under "Files another version wrote".
+
+| Path | What |
+|---|---|
+| `download.lock` | Held by `fetch` for its whole run. Nothing else looks at it, so a slow download never holds up a window or an install. |
+| `update.lock` | Held by `run` from its first check to its end, by `discard` and `forget`, and by `fetch` only for step 7. It is an exclusive `flock`, so it frees itself if its holder dies. Anyone who finds it taken tries for 2 seconds, then says `updating`. |
+| `update.json` | Exists only while a run has started and not ended. What kind of run, the copy of the helper that runs it, the app, `from`, `to`, the kept id, the step, `reopen`, the pid and start time of the daemon it started, and whether every daemon it started exited with 75. |
+| `outcome.json` | The last result: `id`, `run` (`apply` or `go-back`), `kind`, `from`, `to`, `why`, `at` |
+| `skipped.json` | Versions `fetch` leaves alone, each with why: it didn't start, you went back from it, or a bad download with its sha256 |
+| `download/`, `staged/` | The zip and its unpacked app; the checked app and `staged.json` |
+| `undo/` | The old app, databases, and settings during a run |
+| `kept/<version>-<time>/` | A version you can return to: its app, databases, settings, and `kept.json` with its size and whether an update or a go-back made it |
+| `helper/` | The copy that runs |
+
+The kinds of outcome are `applied`, `went-back`, `not-applied`, `rolled-back`, and `rollback-incomplete`.
+
+**What is kept.** A successful update keeps the version it replaced, and deletes the one kept by the update before. A go-back keeps the version and data it replaced, and no update ever deletes that. Only `forget` does.
+
+**Files another version wrote.** After a rollback or a go-back, an older helper reads what a newer one wrote, and after a cut-off update a newer one may read what an older one wrote. So:
+
+- Later versions may only add fields. They never remove a field or a step, or change what one means. Unknown fields are ignored.
+- A file counts as unreadable when it isn't valid JSON, lacks a field from `format` 1, has a higher `format`, or, for `update.json`, names an unknown step.
+
+| Unreadable | What happens |
+|---|---|
+| `update.json` | The helper can't know how far the run got, so it touches neither the apps nor the databases; see `resume` |
+| `staged.json` | Nothing is staged. The next `fetch` stages again. |
+| `outcome.json` | There is no last outcome, and `next` doesn't say `apply` |
+| `skipped.json` | `next` doesn't say `apply`. `fetch` starts a new, empty list. |
+| `kept.json` | The folder shows as `Data put aside`, with only `Delete…`. No update deletes it. |
+
+Each is also written to the log, with its path.

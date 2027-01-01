@@ -1,0 +1,13 @@
+`scripts/package [build | bundle] [electron-builder arguments]`
+
+- **No stage** does both, as today.
+- **`build`** makes `target/sdk`, `app/dist`, and `target/mozaic.icns`.
+- **`bundle`** only runs electron-builder on those. It compiles nothing.
+- Anything after the stage goes to electron-builder as `"$@"`.
+- It runs `node node_modules/electron/install.js` when Electron is missing, as `scripts/app` does.
+- It builds extensions with `target/release/mozaic`. The debug build goes away, so CI needs less time and disk.
+- `app/package.json` gains `mac.signIgnore`: `Contents/Resources/sdk/(?!target/release/)`. The app's outer signature still covers those files.
+
+The version works as the identity spec says. Each stage reads `MOZAIC_VERSION` for itself. `build` gives it to cargo and the window; `bundle` gives it to electron-builder, and at the end fails if the built app says another version. So both stages need the same value.
+
+The fork adds its helper between the stages, so it never edits this script.

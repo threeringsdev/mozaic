@@ -1,0 +1,8 @@
+1. **Releases.** Pushing a tag such as `v0.2.0` to `threeringsdev/mozaic` makes a signed, notarized DMG on GitHub Actions. A person publishes it.
+2. **Updates.** The installed app finds, downloads, and checks a new version by itself. It installs it the next time Mozaic opens, if no Claude is mid-work. If the new version doesn't start, the old app and database come back.
+
+The first goal doesn't wait for the second. A release candidate can be made before any of the updater exists, and is then installed by hand (see "Order of work").
+
+Only the stages and options of `scripts/package` go upstream.
+
+"The identity spec" below is "Separate development builds and the window's version check".

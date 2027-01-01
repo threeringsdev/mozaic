@@ -1,0 +1,1 @@
+The owner chose it on 2027-01-01. macOS ties permissions to it, and the helper refuses any other, so changing it later means a new download. It lives only in `release.json`.

@@ -1,0 +1,1 @@
+It is about merges in a checkout, and says "A merge to main deploys itself" in a downloaded app too. Options: (a) leave both buttons; (b) the fork hides devtools' by default, by adding `mozaic:devtools/update` to `hidden-apps` in canvas's `[settings]`, and someone who uses `scripts/deploy` shows it again in Settings. Recommended and built: (b).

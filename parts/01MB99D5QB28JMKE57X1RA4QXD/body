@@ -1,0 +1,1 @@
+It shows `Update ready` at the top of the window from the moment a version is staged. Options: (a) as written; (b) show it only after an opening found Claude busy. Recommended and built: (a), so you can see what will happen. A failed download or a macOS too old shows only in the popover.

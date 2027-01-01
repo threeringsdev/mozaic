@@ -1,0 +1,1 @@
+- **Take the lock first and hand the open file to the copy.** The file must then stay open across a start, and the daemon the copy starts would inherit it and hold the lock for its whole life.

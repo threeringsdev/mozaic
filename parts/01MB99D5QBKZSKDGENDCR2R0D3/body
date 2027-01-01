@@ -1,0 +1,4 @@
+- Intel Macs, delta downloads, and the Mac App Store.
+- Keeping more than one version from updates.
+- Removing `disable-library-validation` from the entitlements.
+- A macOS notification about an update. Mozaic shows one only while a window is open and not in front, and an update opens the window in front.

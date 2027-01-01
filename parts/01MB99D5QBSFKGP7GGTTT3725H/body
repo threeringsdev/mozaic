@@ -1,0 +1,37 @@
+Each story is one pull request and leaves `main` working. None touches the daemon, the host, or `reactor.wit`. Story names in quotes without a number are from the identity spec.
+
+1. **scripts/package builds in two stages**
+   - Changes: the stages, arguments, `signIgnore`, installing Electron, and no debug build.
+   - Depends on: "Mozaic knows its own version", which edits the same script.
+   - Upstream.
+2. **Releases are built and signed from a tag**
+   - Changes: `release.yml` with all its jobs, `release.json`, `scripts/release.ts`, its tests, and `docs/releasing.md`. The `build` job's step 4 and the `mozaic-update` line of `verify` come with story 3.
+   - Before it merges: a push to a `release-try/` branch gives a passing `try` run. It needs no secret.
+   - After it merges: with the five secrets in the `release` environment, a `v*` tag on `main` gives a signed, notarized draft that a person can publish. No later story is needed for that.
+   - Depends on: scripts/package builds in two stages; "An installed window checks the daemon's version", whose header `smoke` reads, and which brings the lock and the slow first start with it.
+   - Fork only.
+3. **The update helper finds and stages a version**
+   - Changes: the crate, `fetch`, `discard`, `status`, `skipped.json`, both locks, the rules for files another version wrote, and, in the workflow, the step that builds the helper into the app and its line in `verify`.
+   - Depends on: Releases are built and signed from a tag.
+   - Fork only.
+4. **The update helper installs a version, or puts the old one back**
+   - Changes: `apply`, `run`, `resume`, `next`, the daemon and quiet rules, rollback, an unreadable `update.json`, and keeping the replaced version.
+   - Depends on: The update helper finds and stages a version; "One daemon per data folder"; "An installed window checks the daemon's version".
+   - Fork only.
+5. **You can go back to a kept version**
+   - Changes: `go-back` and `forget`, and how to go back in the release notes.
+   - Depends on: The update helper installs a version, or puts the old one back.
+   - Fork only.
+6. **The app tells you about updates**
+   - Changes: `extensions/updater`, canvas's default that hides devtools' button, and the release notes no longer saying that you install the next version by hand.
+   - Depends on: You can go back to a kept version.
+   - Fork only.
+7. **A downloaded update installs when Mozaic opens**
+   - Changes: `updateHook.ts` and its call in `main.ts`.
+   - Depends on: The update helper installs a version, or puts the old one back; "A slow first start after an update".
+   - Fork only.
+
+**When to release**
+
+- **Release candidates:** as soon as stories 1 and 2 and what they need are merged, the five secrets are set, and the owner has confirmed the bundle ID. The first is `v0.2.0-rc.1`. It is for trying out the signed app. Until stories 3 to 6 are in, a release candidate can't update itself, and until story 4 of the compatibility spec is in, it refuses an extension with `[uses]`.
+- **`v0.2.0`, the first stable release:** after all seven, the identity spec's stories, and stories 1 to 5 of the compatibility spec.

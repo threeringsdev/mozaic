@@ -1,0 +1,3 @@
+- **Two renames.** A crash between them leaves no app.
+- **A link to a folder per version.** Running shells hold paths inside the app, and the daemon resolves links to the real folder.
+- **Copying over it.** It breaks the programs still running from it.

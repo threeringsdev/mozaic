@@ -1,0 +1,24 @@
+**Sentences from the helper.** Kind `busy`: `Claude is in the middle of something.` and `Mozaic is still starting.` Kind `updating`: `Mozaic is already updating.` The rest are `other`:
+
+- `Another Mozaic is running on this data. Stop it with mozaic stop, then try again.`
+- `Move Mozaic to your Applications folder, then try again.` (a DMG, a moved copy, or another disk)
+- `You can't change the folder Mozaic is in. Ask an administrator to install the new version.`
+- `The update isn't signed by Mozaic's developer, so it wasn't installed.`
+- `The download didn't match, so it was thrown away.`
+- `Mozaic 0.2.1 needs macOS 14 or newer.`
+- `This version can't read the update. Download the new one from <release page>.` (a higher `format`, or another `arch`)
+- `Mozaic needs 2 GB free to update.`
+- `Someone else on this Mac has Mozaic open.`
+- `There's no earlier version to go back to.`
+- `Mozaic can't tell how far its last update got, so it changed nothing. Its log is <path of update.log>.`
+
+As reasons in an outcome: `Mozaic's window didn't close.`, `Mozaic's daemon didn't stop.`, `The new version stopped before it answered.`, `The new version didn't answer within 3 minutes.`, `The new version couldn't write its data.`, and `Another Mozaic started on this data.`
+
+**Cases**
+
+- **A newer release after one is staged.** `fetch` replaces the staged one. A run in progress holds `update.lock`, so that waits for the next look.
+- **You drag in a new DMG by hand.** The staged version is no longer higher, so nothing installs it and the next look deletes it.
+- **A Claude carries on during step 6 or 7.** Agent picks up a cut turn about 5 seconds after starting. A rollback after that may carry it on twice. This is accepted, since the checks are quick.
+- **Extension data folders and downloaded extensions aren't backed up.** Going back can't undo changes there.
+- **Mozaic won't open after success.** Run `/Applications/Mozaic.app/Contents/Resources/sdk/target/release/mozaic-update go-back` in Terminal. The release notes say this.
+- **Open shells** keep running from the old app's `mozaic-pty`, even after that app is deleted.

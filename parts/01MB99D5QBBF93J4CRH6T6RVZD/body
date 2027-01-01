@@ -1,0 +1,19 @@
+`fetch` does this, in order:
+
+1. Take `download.lock`. If it is held, refuse with `updating`.
+2. Read the manifest, for at most 30 seconds. Stop if it has nothing higher than the installed version, and delete a staged version that isn't higher either.
+3. Refuse when `format`, `arch`, or `minMacos` doesn't fit. Nothing is downloaded.
+4. Stop if this version is already staged, or is in `skipped.json`. `--retry` removes it from `skipped.json` first.
+5. Download to `download/<sha256>.zip`, continuing a partial file. Give up after 60 seconds below 1 KB/s.
+6. Compare size and sha256. Refuse archive names outside `Mozaic.app/` or with `..`. Unpack with `ditto -x -k` into `download/`, and check the app.
+7. Take `update.lock`, rename the app into `staged/` in place of any older one, and write `staged.json` last. If a run holds the lock, keep the zip and refuse with `updating`, so the next look doesn't download again.
+
+If step 6 fails, delete the files and add the version, the zip's sha256, and the reason to `skipped.json`. It isn't downloaded again until the manifest names other bytes or you choose `Try again`. A network error or a full disk isn't recorded there; the next look tries again.
+
+Downloads use `/usr/bin/curl` with `--proto =https --proto-redir =https --fail --location`.
+
+**Checking an app** means all of:
+
+- `/usr/bin/codesign --verify --deep --strict -R=<requirement>`. The requirement is a Developer ID certificate from Apple, the team, the bundle ID, and `notarized`. On a 363 MB app the check took under a second.
+- The version in its sealed `Info.plist` equals the one expected.
+- `LSMinimumSystemVersion` is met.

@@ -1,0 +1,72 @@
+It has one `[[section]]`, id `update`, title `App update`, icon `update`, `rail = "top"`, `opens = "popover"`, with a `status` chip, as devtools' has. When `MOZAIC_BIN` isn't inside an `.app` it does nothing and says: `This Mozaic is built from source, so it updates with git.`
+
+The files in `versions/` are the truth, and facts only mirror them. After a rollback the restored log has no memory of the try, but the files do.
+
+**Settings**
+
+| Key | Default | Words |
+|---|---|---|
+| `check` | `true` | `Look for updates`: Asks GitHub every 6 hours and downloads a new version in the background. Turning it off also throws away a downloaded version that isn't installed yet. |
+| `channel` | `stable` | `Versions`: stable, or prerelease to also get release candidates. Going back to stable throws away a downloaded release candidate. |
+
+Extensions get no message when a setting changes, so it watches `settings.toml` in `MOZAIC_CONFIG_DIR` and reads its settings again. When `check` turns off, it runs `discard`. When the channel is `stable` and the staged version is a prerelease, it runs `discard`; it looks at this on `Restarted` too.
+
+**Timers.** Look 1 minute after starting, then every 6 hours. While waiting for quiet, run `apply --when-quiet` every 10 seconds. So the helper alone decides what quiet means.
+
+**Requests:** `check-now`, `try-again` (`fetch --retry`), `restart-now`, `when-quiet`, `stop-waiting`, `go-back`, `forget`, and `dismiss`. All are in `not-tools`. `restart-now`, `when-quiet`, and `try-again` have risk `sends-out`, as devtools' `deploy-now` does; `go-back` and `forget` have `destroys`.
+
+**Facts**, on `mozaic:updater`:
+
+| Fact | Says |
+|---|---|
+| `standing` | The last `status`, recorded when it changes |
+| `looked` | When it last looked, and the sentence if that failed. A failure is recorded again only when the sentence changes. |
+| `quiet-wanted` | The version you asked to install when Claude is quiet |
+| `quiet-ended` | You chose `Don't wait` or `Restart now`, or the helper refused |
+| `refused` | The sentence, and the version |
+| `dismissed` | The `id` of an outcome whose chip is done |
+
+It runs `status` after each command, when `outcome.json` changes, and first thing on `Restarted`.
+
+**Waiting for quiet** is on only from a `quiet-wanted` for the version that is staged now. It ends with:
+
+- a `quiet-ended`,
+- a `standing` with a new outcome of any kind, or
+- a `standing` where that version isn't staged.
+
+Refusals of kind `busy` and `updating` don't end it and aren't recorded. Any other refusal records `refused` and `quiet-ended`, so a standing problem isn't tried every 10 seconds. On `Restarted`, `standing` is recorded before the timer is set. So an old `quiet-wanted` in a restored log never installs anything.
+
+**What shows.** The popover draws every row below that holds, in this order. The chip is that of the first row that has one.
+
+| State | Chip | Banner and buttons |
+|---|---|---|
+| Rollback incomplete | `Update failed` | `Mozaic couldn't put 0.2.0 back` / `Your data from before the update is in <kept folder>. What went wrong is in <path of update.log>.` / `Dismiss` |
+| Rolled back | `Update failed` | `Mozaic 0.2.1 didn't start, so 0.2.0 is back` / `Your data is as it was before.` with the reason as output / `Try again`, `Dismiss` |
+| Not applied | `Update failed` | `Mozaic 0.2.1 wasn't installed` / `Nothing changed.` with the reason / `Restart now`, `When Claude is quiet`, `Dismiss` |
+| Waiting | `Update waiting` | `Mozaic 0.2.1 installs when Claude is quiet` / `If Mozaic is open then, it closes and opens again by itself, even if you are typing.` / `Restart now`, `Don't wait` |
+| Refused | `Update ready` | `Mozaic 0.2.1 can't be installed yet` / the sentence / `Restart now`, `When Claude is quiet` |
+| Staged | `Update ready` | `Mozaic 0.2.1 is ready` / `It installs the next time you open Mozaic, if no Claude is in the middle of something. You have 0.2.0.` / `Restart now`, `When Claude is quiet`, `What's new` |
+| Went back | none | `You went back to Mozaic 0.2.0` / `0.2.1 isn't installed again unless you ask. A newer version is offered again after Mozaic next looks.` / `Try 0.2.1 again` |
+| Applied | `Updated` for a minute, as devtools' does | `You have Mozaic 0.2.1` / `What's new` |
+| Download or check failed | none | `Couldn't get Mozaic 0.2.1` / the sentence / `Try again` |
+| Couldn't look | none | `Couldn't look for updates` / the sentence / `Check now` |
+| None of these | none | `Mozaic is up to date` / `You have 0.2.0. Last checked <time>.` / `Check now` |
+
+- Waiting, Refused, and Not applied each stand in for Staged for the same version. A went-back row goes when that version is staged again.
+- `Dismiss`, or any other button in a failed row, clears its chip and banner. A later outcome takes the place of an earlier one.
+- After a Not applied or a rollback, the next opening leaves that version alone. So its Staged row then says `Choose when to install it. You have 0.2.0.`
+- `Try again` and `Try 0.2.1 again` only download and stage.
+- When an incomplete rollback has no versions, because `update.json` was unreadable, its banner says `Mozaic's last update was cut short`. The sentence about your data is left out when nothing was kept.
+- After a go-back that was rolled back, the row has no `Try again`.
+
+**Kept versions** are a list under those rows, in every state, for as long as there are any:
+
+- From an update: `Mozaic 0.2.0` / `Your data until you updated on 15 January. 1.2 GB.` / `Go back to 0.2.0…`
+- From a go-back: `Mozaic 0.2.1, put aside` / `Your data until you went back on 20 January. Kept until you delete it. 1.4 GB.` / `Return to 0.2.1…`, `Delete…`
+- From an incomplete rollback: `Data put aside` / the same detail with its date / `Delete…`
+
+**Confirmations**
+
+- **Restart now:** `Restart Mozaic now? The window closes and opens again by itself. Terminals keep running. A turn Claude is in the middle of stops and is picked up again, and helpers it started stop.`
+- **Go back, and Return:** `Go back to Mozaic 0.2.0? Mozaic restarts with your data as it was on 15 January. Conversations, workspaces, and settings from since then are put aside, and stay on this Mac until you delete them here. Files and commits in your projects stay.`
+- **Delete:** `Delete what was put aside from Mozaic 0.2.1? Its conversations, workspaces, and settings can't be brought back.`

@@ -1,0 +1,21 @@
+Each release, from the first release candidate on, has `Mozaic-<version>-arm64.dmg`, `Mozaic-<version>-arm64.zip`, `SHA256SUMS`, and `manifest.json`:
+
+```json
+{
+  "format": 1,
+  "version": "0.2.1",
+  "commit": "<sha>",
+  "minMacos": "13.0",
+  "arch": "arm64",
+  "zip": { "name": "Mozaic-0.2.1-arm64.zip", "bytes": 1, "sha256": "<hex>" }
+}
+```
+
+`minMacos` comes from the built app's `LSMinimumSystemVersion`. The helper builds the download address and the release page's address from its own repository and the version. `zip.name` must be a plain file name. Unknown fields are ignored.
+
+| Channel | Where it looks | What it takes |
+|---|---|---|
+| `stable` (default) | `releases/latest/download/manifest.json`, which skips drafts and prereleases | That version |
+| `prerelease` | `api.github.com/repos/<repo>/releases?per_page=20`, then that release's `manifest.json` | The highest semantic version, stable or not |
+
+A version is offered only if it is higher than the installed one, by semver order. So `0.2.0-rc.1` on `stable` gets `0.2.0` next, and changing channel never moves anyone back. A 404 means no release yet, not an error.

@@ -1,0 +1,7 @@
+- An update is trusted for its signature, team, bundle ID, notarization, and higher version. The manifest and GitHub only say where to look. An old signed release can't be passed off as new, since its version is sealed.
+- The app is checked when staged, before quitting, and again once in place, because any program running as you can change `versions/`.
+- Finding a daemon by its path prevents accidents. It isn't authentication.
+- No option or variable in the shipped helper changes the identity or repository.
+- A stolen GitHub account could approve its own release. Protect it with a hardware key, and read upstream changes to `.github/` at each sync.
+- Looking for updates sends no identifier. GitHub sees an IP address and the agent `mozaic-update`. Turn `check` off to stop it.
+- Data put aside by a go-back stays in `versions/kept/` until you delete it. The popover shows it and its size.

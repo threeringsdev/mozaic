@@ -1,0 +1,7 @@
+- `scripts/package` builds `target/sdk`, the window, and the icon, then runs `bunx electron-builder --mac dmg --publish never`. It passes no arguments on. It doesn't install Electron when it is missing.
+- electron-builder signs and notarizes when it finds credentials. Missing ones only log a warning.
+- It also signs the wasm and images in `Contents/Resources/sdk`: hundreds of calls to Apple.
+- Closing the last window quits the app and leaves `mozaicd` running. An older daemon refuses a newer database, so an app can't go back without its database.
+- Stopping an extension kills its child processes, but not one in its own session.
+
+**From the identity spec**, this needs `MOZAIC_VERSION` in `scripts/package`, the `x-mozaic-version` header, `daemon.lock` with exit code 75, and the small window for a slow first start. All four must be in every release, the first release candidate included, so the release workflow waits for them. The helper trusts a new daemon only when it says the right version, and uses the lock to keep every other daemon away during a swap.

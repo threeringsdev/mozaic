@@ -1,0 +1,2 @@
+- **A helper that waits for the app to quit.** It would install while nobody asked for Mozaic, and would have to survive logout.
+- **A new message from the host to extensions.** That is an upstream host change, and the daemon is usually already running.

@@ -1,0 +1,27 @@
+**Find it.** Ask `/usr/sbin/lsof -t <data>/daemon.lock`, leaving out the helper itself. That finds a daemon that is still starting, too. If there is none, ask for `<data>/mozaicd.sock`, which finds one from before the lock.
+
+**Say where it is from.** Its path comes from `/bin/ps -ww -o comm= -p <pid>`, and its version from the header, both as in the identity spec.
+
+| Found | `apply` and `go-back` |
+|---|---|
+| None | Go on. |
+| From an app, and no newer than the installed app, or with no header | Go on. |
+| From elsewhere, such as a checkout, or newer than the installed app | Refuse: `Another Mozaic is running on this data. Stop it with mozaic stop, then try again.` |
+| Holds the lock but doesn't answer yet | Refuse with `busy`: `Mozaic is still starting.` |
+
+The run looks again right before it stops the daemon. A newer or foreign daemon may already have migrated the database, and then neither the old nor the new app could open it.
+
+**Keep others away.** Once the daemon has exited, the run takes `daemon.lock` itself and holds it until it starts the new daemon. Any other launcher's daemon then exits with 75, and its launcher keeps waiting, as the identity spec says.
+
+Every released version has the lock, so this covers them all. A checkout's daemon from before the lock is refused if it answers. If one starts in the seconds of the swap, nothing stops it; that ends once the checkouts you use on this data have the lock.
+
+**Quiet.** With `--when-quiet`, run the installed `mozaic claudes` for at most 10 seconds.
+
+| Answer | Means |
+|---|---|
+| No daemon | Quiet |
+| Exit 0 | Quiet |
+| Exit 1, nothing on stdout, and stderr has ``no extension adds `mozaic claudes` `` | Quiet: agent isn't loaded, so no Claude is running |
+| Anything else, or no answer in time | Busy: `Claude is in the middle of something.` |
+
+A test pins that sentence of `mozaic` against the helper's copy.

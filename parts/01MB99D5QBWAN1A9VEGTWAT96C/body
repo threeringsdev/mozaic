@@ -1,0 +1,2 @@
+- **An Ed25519 key for the manifest.** Kept in CI, it falls with the same account. Kept offline, it does stop a stolen GitHub account, but every release then needs a manual signing step, and losing the key strands every installed app.
+- **Checksums alone.** They come from the same place as the file, so they only catch damage.
