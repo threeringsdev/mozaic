@@ -21,6 +21,16 @@ struct Acts {
     says: Option<String>,
     writer: Option<String>,
     adds: Option<String>,
+    claudes: Claudes,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+struct Claudes {
+    after_ms: u64,
+    exits: u8,
+    says: String,
+    complains: String,
 }
 
 fn main() -> anyhow::Result<ExitCode> {
@@ -36,15 +46,17 @@ fn main() -> anyhow::Result<ExitCode> {
         unsafe { libc::signal(libc::SIGTERM, libc::SIG_IGN) };
     }
     std::thread::sleep(Duration::from_millis(acts.after_ms));
-    if let Some(code) = acts.exits {
-        return Ok(ExitCode::from(code));
-    }
     let data = std::env::var_os("MOZAIC_DATA_DIR").map_or_else(
         || home.join("Library/Application Support/Mozaic"),
         PathBuf::from,
     );
+    let config = std::env::var_os("MOZAIC_CONFIG_DIR")
+        .map_or_else(|| home.join(".config/mozaic"), PathBuf::from);
     match name {
-        "mozaicd" => daemon(&data, &version, &acts),
+        "mozaicd" => daemon(&data, &config, &version, &acts),
+        "mozaic" if std::env::args().nth(1).as_deref() == Some("claudes") => {
+            Ok(claudes(&acts.claudes))
+        }
         "mozaic" => health(&data, &acts),
         _ => {
             std::thread::sleep(LONGEST);
@@ -78,14 +90,23 @@ fn acts_of(home: &Path, version: &str, name: &str) -> anyhow::Result<Acts> {
         .unwrap_or_default())
 }
 
-fn daemon(data: &Path, version: &str, acts: &Acts) -> anyhow::Result<ExitCode> {
+fn daemon(data: &Path, config: &Path, version: &str, acts: &Acts) -> anyhow::Result<ExitCode> {
+    let names: Vec<String> = std::env::vars().map(|(name, _)| name).collect();
+    println!("mozaicd {version} has {}", names.join(" "));
     std::fs::create_dir_all(data)?;
     let lock = appending(&data.join("daemon.lock"))?;
     if lock.try_lock().is_err() {
         return Ok(ExitCode::from(ALREADY_RUNNING));
     }
     if let Some(line) = &acts.adds {
-        writeln!(appending(&data.join("log.sqlite"))?, "{line}")?;
+        std::fs::create_dir_all(config)?;
+        for file in ["log.sqlite", "log.sqlite-wal", "content.sqlite"] {
+            writeln!(appending(&data.join(file))?, "{line}")?;
+        }
+        writeln!(appending(&config.join("settings.toml"))?, "# {line}")?;
+    }
+    if let Some(code) = acts.exits {
+        return Ok(ExitCode::from(code));
     }
     if acts.never_answers {
         std::thread::sleep(LONGEST);
@@ -130,4 +151,11 @@ fn health(data: &Path, acts: &Acts) -> anyhow::Result<ExitCode> {
     let writer = acts.writer.as_deref().unwrap_or("ok");
     println!("writer {writer}, last seq 0, fold memory 0 bytes");
     Ok(ExitCode::SUCCESS)
+}
+
+fn claudes(acts: &Claudes) -> ExitCode {
+    std::thread::sleep(Duration::from_millis(acts.after_ms));
+    print!("{}", acts.says);
+    eprint!("{}", acts.complains);
+    ExitCode::from(acts.exits)
 }

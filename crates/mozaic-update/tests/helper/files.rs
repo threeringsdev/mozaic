@@ -169,10 +169,6 @@ fn unreadable(real: &Value) -> [String; 3] {
     ]
 }
 
-fn next(place: &Place) -> Value {
-    place.update(&["next"]).json["do"].clone()
-}
-
 #[test]
 fn the_last_outcome_is_read_with_a_later_helpers_fields_and_is_none_when_it_cant_be() {
     let place = Place::with("0.2.0");
@@ -186,11 +182,11 @@ fn the_last_outcome_is_read_with_a_later_helpers_fields_and_is_none_when_it_cant
     let found = place.update(&["status"]).json["outcome"].clone();
     assert_eq!(found["kind"], "applied");
     assert_eq!(found["to"], "0.2.0");
-    assert_eq!(next(&place), "apply");
+    assert_eq!(place.next(), "apply");
     for text in unreadable(&outcome) {
         place.write("outcome.json", &text);
         assert_eq!(place.update(&["status"]).json["outcome"], Value::Null);
-        assert_eq!(next(&place), "open", "{text}");
+        assert_eq!(place.next(), "open", "{text}");
     }
     assert!(place.log().contains("outcome.json can't be read"));
 }
@@ -202,10 +198,10 @@ fn nothing_installs_by_itself_while_the_list_of_skipped_versions_cant_be_read() 
     place.fetch();
     let skipped = json!({ "format": 1, "versions": [] });
     place.write("skipped.json", &with_more(skipped.clone()));
-    assert_eq!(next(&place), "apply");
+    assert_eq!(place.next(), "apply");
     for text in unreadable(&skipped) {
         place.write("skipped.json", &text);
-        assert_eq!(next(&place), "open", "{text}");
+        assert_eq!(place.next(), "open", "{text}");
     }
 }
 

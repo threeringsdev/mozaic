@@ -52,8 +52,18 @@ impl Place {
                 look: SOON,
                 stall: SOON,
                 lock: Duration::from_millis(50),
+                check: SOON,
+                quiet: SOON,
+                says: SOON,
+                window: SOON,
+                stop: SOON,
+                copy: SOON,
+                start: SOON,
+                again: Duration::from_millis(50),
+                health: SOON,
             },
             fixed_time: Some(0),
+            ends_at: None,
         };
         Place {
             home,
@@ -142,6 +152,23 @@ impl Place {
     pub fn install(&self, version: &str) {
         fs::remove_dir_all(&self.world.app).unwrap();
         clone(&signed(&app_name(version)), &self.world.app);
+    }
+}
+
+impl Drop for Place {
+    fn drop(&mut self) {
+        let home = self.home().canonicalize().unwrap();
+        let listed = Command::new("/bin/ps")
+            .args(["-xww", "-o", "pid=,comm="])
+            .output()
+            .unwrap();
+        for line in String::from_utf8_lossy(&listed.stdout).lines() {
+            let (pid, program) = line.trim_start().split_once(' ').unwrap_or_default();
+            let program = Path::new(program.trim());
+            if program.starts_with(&home) || program.starts_with(self.home()) {
+                drop(Command::new("/bin/kill").args(["-9", pid]).output());
+            }
+        }
     }
 }
 

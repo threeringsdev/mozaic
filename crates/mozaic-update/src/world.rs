@@ -32,6 +32,15 @@ pub struct Limits {
     pub look: Duration,
     pub stall: Duration,
     pub lock: Duration,
+    pub check: Duration,
+    pub quiet: Duration,
+    pub says: Duration,
+    pub window: Duration,
+    pub stop: Duration,
+    pub copy: Duration,
+    pub start: Duration,
+    pub again: Duration,
+    pub health: Duration,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -48,6 +57,7 @@ pub struct World {
     pub free_space: u64,
     pub limits: Limits,
     pub fixed_time: Option<u64>,
+    pub ends_at: Option<String>,
 }
 
 impl Folders {
@@ -61,12 +71,8 @@ impl Folders {
 }
 
 impl World {
-    pub fn shipped() -> anyhow::Result<Self> {
-        let program = std::env::current_exe()
-            .and_then(fs::canonicalize)
-            .context("finding the helper's own path")?;
-        let app = app_holding(&program)
-            .with_context(|| format!("{} isn't inside an app", program.display()))?;
+    pub fn shipped(app: Option<PathBuf>) -> anyhow::Result<Self> {
+        let app = app.map_or_else(app_around_this_program, Ok)?;
         let home = std::env::home_dir().context("HOME isn't set")?;
         Ok(Self::of(serde_json::from_str(IDENTITY)?, app, home))
     }
@@ -93,8 +99,18 @@ impl World {
                 look: Duration::from_secs(30),
                 stall: Duration::from_secs(60),
                 lock: Duration::from_secs(2),
+                check: Duration::from_secs(60),
+                quiet: Duration::from_secs(10),
+                says: Duration::from_secs(3),
+                window: Duration::from_secs(20),
+                stop: Duration::from_secs(30),
+                copy: Duration::from_secs(120),
+                start: Duration::from_secs(180),
+                again: Duration::from_secs(2),
+                health: Duration::from_secs(30),
             },
             fixed_time: None,
+            ends_at: None,
         }
     }
 
@@ -108,16 +124,27 @@ impl World {
 
     pub fn log(&self, said: &str) {
         let line = format!("{} {}\n", utc(self.now()), said.trim());
-        let file = self.log_file();
-        let appended = file
-            .parent()
-            .map_or(Ok(()), fs::create_dir_all)
-            .and_then(|()| File::options().create(true).append(true).open(&file))
+        let appended = self
+            .open_log()
             .and_then(|mut log| log.write_all(line.as_bytes()));
         drop(appended);
     }
 
-    fn now(&self) -> u64 {
+    pub fn open_log(&self) -> std::io::Result<File> {
+        appending_to(&self.log_file())
+    }
+
+    pub fn program(&self, name: &str) -> PathBuf {
+        self.app.join(PROGRAMS).join(name)
+    }
+
+    pub fn reaches(&self, place: &str) {
+        if self.ends_at.as_deref() == Some(place) {
+            unsafe { libc::kill(libc::getpid(), libc::SIGKILL) };
+        }
+    }
+
+    pub fn now(&self) -> u64 {
         self.fixed_time.unwrap_or_else(|| {
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
@@ -135,10 +162,22 @@ fn signed_by(team: &str) -> String {
     )
 }
 
+fn app_around_this_program() -> anyhow::Result<PathBuf> {
+    let program = std::env::current_exe()
+        .and_then(fs::canonicalize)
+        .context("finding the helper's own path")?;
+    app_holding(&program).with_context(|| format!("{} isn't inside an app", program.display()))
+}
+
 fn app_holding(program: &Path) -> Option<PathBuf> {
     let app = program.ancestors().nth(6)?;
     let holds = app.extension()? == "app" && app.join(PROGRAMS).join(HELPER) == program;
     holds.then(|| app.to_owned())
+}
+
+pub fn appending_to(log: &Path) -> std::io::Result<File> {
+    log.parent().map_or(Ok(()), fs::create_dir_all)?;
+    File::options().create(true).append(true).open(log)
 }
 
 fn utc(seconds: u64) -> String {
@@ -157,26 +196,29 @@ fn utc(seconds: u64) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn shipped() -> World {
-        World::of(
+impl World {
+    pub fn for_tests() -> Self {
+        Self::of(
             serde_json::from_str(IDENTITY).unwrap(),
             "/Applications/Mozaic.app".into(),
             "/Users/you".into(),
         )
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
 
     #[test]
     fn an_app_has_to_pass_the_requirement_a_release_is_checked_with() {
         let released = include_str!("../../../app/test/fixtures/requirement.txt");
-        assert_eq!(shipped().requirement, released.trim_end());
+        assert_eq!(World::for_tests().requirement, released.trim_end());
     }
 
     #[test]
     fn it_only_asks_our_repository_over_https() {
-        let world = shipped();
+        let world = World::for_tests();
         assert_eq!(world.protocols, "=https");
         assert_eq!(world.repository, "https://github.com/threeringsdev/mozaic");
         assert_eq!(

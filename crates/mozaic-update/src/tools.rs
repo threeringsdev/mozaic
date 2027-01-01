@@ -1,7 +1,10 @@
 use std::io::{Error, ErrorKind};
 use std::os::unix::ffi::OsStrExt;
+use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
+use std::sync::mpsc;
+use std::time::Duration;
 
 use anyhow::Context;
 
@@ -16,6 +19,42 @@ pub fn ran(command: &mut Command) -> anyhow::Result<Output> {
         .stdin(Stdio::null())
         .output()
         .with_context(|| format!("running {}", command.get_program().display()))
+}
+
+pub fn ran_within(command: &mut Command, limit: Duration) -> anyhow::Result<Option<Output>> {
+    let child = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .with_context(|| format!("running {}", command.get_program().display()))?;
+    let pid = i32::try_from(child.id())?;
+    let (ended, output) = mpsc::channel();
+    std::thread::spawn(move || ended.send(child.wait_with_output()));
+    if let Ok(output) = output.recv_timeout(limit) {
+        return Ok(Some(output?));
+    }
+    unsafe { libc::kill(pid, libc::SIGKILL) };
+    Ok(None)
+}
+
+pub fn in_own_session(command: &mut Command) -> &mut Command {
+    let leads_a_session = || {
+        if unsafe { libc::setsid() } == -1 {
+            return Err(Error::last_os_error());
+        }
+        Ok(())
+    };
+    unsafe { command.pre_exec(leads_a_session) }
+}
+
+pub fn exchange(one: &Path, other: &Path) -> anyhow::Result<()> {
+    let [from, to] = [one, other].map(|path| std::ffi::CString::new(path.as_os_str().as_bytes()));
+    if unsafe { libc::renamex_np(from?.as_ptr(), to?.as_ptr(), libc::RENAME_SWAP) } == 0 {
+        return Ok(());
+    }
+    Err(Error::last_os_error())
+        .with_context(|| format!("exchanging {} and {}", one.display(), other.display()))
 }
 
 pub fn text(bytes: &[u8]) -> String {

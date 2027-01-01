@@ -1,10 +1,12 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
+use anyhow::Context;
 use semver::Version;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
-use crate::state::{self, Found, versions};
+use crate::state::{self, APP, Found, versions};
 use crate::world::World;
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
@@ -23,6 +25,12 @@ pub enum Step {
     Answered,
     RollingBack,
     Restored,
+}
+
+impl Step {
+    pub fn name(self) -> String {
+        json!(self).as_str().unwrap_or_default().to_owned()
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
@@ -135,4 +143,112 @@ pub fn kept(world: &World) -> Vec<PutAside> {
         .collect();
     found.sort_by(|one, other| one.id.cmp(&other.id));
     found
+}
+
+pub fn write_update(world: &World, update: &Update) -> anyhow::Result<()> {
+    state::write(&update_file(world), update)
+}
+
+pub fn finish(
+    world: &World,
+    update: &Update,
+    kind: Ending,
+    why: Option<String>,
+    kept: Option<String>,
+) -> anyhow::Result<()> {
+    let at = world.now();
+    let outcome = Outcome {
+        id: format!("{at}-{}", std::process::id()),
+        run: update.run,
+        kind,
+        from: Some(update.from.clone()),
+        to: Some(update.to.clone()),
+        why,
+        kept,
+        at,
+    };
+    state::write(&outcome_file(world), outcome)?;
+    world.reaches("told");
+    state::remove(&update_file(world))
+}
+
+pub fn undo(world: &World) -> PathBuf {
+    versions(world).join("undo")
+}
+
+pub fn undo_app(world: &World) -> PathBuf {
+    undo(world).join(APP)
+}
+
+pub fn start_undo(world: &World) -> anyhow::Result<PathBuf> {
+    remove_undo(world)?;
+    let undo = undo(world);
+    state::make_yours(&undo)?;
+    Ok(undo)
+}
+
+pub fn has_undo(world: &World) -> bool {
+    undo(world).exists()
+}
+
+pub fn remove_undo(world: &World) -> anyhow::Result<()> {
+    state::remove(&undo(world))
+}
+
+pub fn last_put_aside(world: &World) -> Option<String> {
+    let unfinished = |aside: &PutAside| {
+        let kept = aside.kept.as_ref()?;
+        (kept.made_by == Maker::RollbackIncomplete).then_some(kept.at)
+    };
+    kept(world)
+        .into_iter()
+        .filter_map(|aside| Some((unfinished(&aside)?, aside.id)))
+        .max()
+        .map(|(_, id)| id)
+}
+
+pub fn forget_kept_by_updates(world: &World) -> anyhow::Result<()> {
+    let by_an_update =
+        |aside: &PutAside| matches!(&aside.kept, Some(kept) if kept.made_by == Maker::Update);
+    for aside in kept(world).iter().filter(|aside| by_an_update(aside)) {
+        state::remove(&aside.folder)?;
+    }
+    Ok(())
+}
+
+pub fn keep_undo(
+    world: &World,
+    made_by: Maker,
+    version: Option<&Version>,
+) -> anyhow::Result<String> {
+    let (undo, at) = (undo(world), world.now());
+    let id = version.map_or_else(
+        || format!("unknown-{at}"),
+        |version| format!("{version}-{at}"),
+    );
+    let kept = Kept {
+        made_by,
+        version: version.cloned(),
+        bytes: bytes_in(&undo)?,
+        at,
+    };
+    state::write(&undo.join("kept.json"), kept)?;
+    let folder = kept_folder(world);
+    state::make_yours(&folder)?;
+    fs::rename(&undo, folder.join(&id)).context("keeping the undo folder")?;
+    Ok(id)
+}
+
+fn bytes_in(folder: &Path) -> anyhow::Result<u64> {
+    let mut bytes = 0;
+    for entry in fs::read_dir(folder)? {
+        let entry = entry?;
+        let found = entry.metadata()?;
+        bytes += if found.is_dir() {
+            bytes_in(&entry.path())?
+        } else {
+            found.len()
+        };
+    }
+    Ok(bytes)
 }

@@ -89,6 +89,14 @@ fn staged_folder(world: &World) -> PathBuf {
     versions(world).join("staged")
 }
 
+pub fn staged_app(world: &World) -> PathBuf {
+    staged_folder(world).join(APP)
+}
+
+pub fn forget_staged(world: &World) -> anyhow::Result<()> {
+    remove(&staged_file(world))
+}
+
 fn staged_file(world: &World) -> PathBuf {
     staged_folder(world).join("staged.json")
 }
@@ -101,8 +109,12 @@ pub fn lock_download(world: &World) -> anyhow::Result<File> {
     lock(world, "download.lock", Duration::ZERO)
 }
 
+pub fn lock_for_a_run(world: &World) -> anyhow::Result<File> {
+    lock(world, UPDATE_LOCK, world.limits.lock)
+}
+
 pub fn lock_between_runs(world: &World) -> anyhow::Result<File> {
-    let lock = lock(world, UPDATE_LOCK, world.limits.lock)?;
+    let lock = lock_for_a_run(world)?;
     if runs::update_file(world).exists() {
         return Err(Problem::updating().into());
     }
@@ -138,7 +150,7 @@ fn lock(world: &World, name: &str, limit: Duration) -> anyhow::Result<File> {
     }
 }
 
-fn make_yours(folder: &Path) -> anyhow::Result<()> {
+pub fn make_yours(folder: &Path) -> anyhow::Result<()> {
     DirBuilder::new()
         .recursive(true)
         .mode(ONLY_YOURS)
@@ -149,10 +161,7 @@ fn make_yours(folder: &Path) -> anyhow::Result<()> {
 
 pub fn staged(world: &World) -> Option<Version> {
     match read::<Staged>(world, &staged_file(world)) {
-        Found::Read(staged) => staged_folder(world)
-            .join(APP)
-            .is_dir()
-            .then_some(staged.version),
+        Found::Read(staged) => staged_app(world).is_dir().then_some(staged.version),
         Found::Nothing | Found::Unreadable => None,
     }
 }
@@ -161,13 +170,13 @@ pub fn stage(world: &World, app: &Path, version: &Version) -> anyhow::Result<()>
     unstage(world)?;
     let folder = staged_folder(world);
     make_yours(&folder)?;
-    fs::rename(app, folder.join(APP)).context("moving the checked app into staged")?;
+    fs::rename(app, staged_app(world)).context("moving the checked app into staged")?;
     let version = version.clone();
     write(&staged_file(world), Staged { version })
 }
 
 pub fn unstage(world: &World) -> anyhow::Result<()> {
-    remove(&staged_file(world))?;
+    forget_staged(world)?;
     remove(&staged_folder(world))
 }
 
@@ -214,7 +223,7 @@ pub fn read<T: DeserializeOwned>(world: &World, path: &Path) -> Found<T> {
     Found::Unreadable
 }
 
-fn write(path: &Path, content: impl Serialize) -> anyhow::Result<()> {
+pub fn write(path: &Path, content: impl Serialize) -> anyhow::Result<()> {
     let saved = Saved {
         format: FORMAT,
         content,
