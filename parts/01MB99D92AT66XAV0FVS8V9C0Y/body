@@ -1,0 +1,18 @@
+Branch `signed-releases`, from the fork's `main` with story 1 and `window-checks-daemon-version` in it. Fork-only.
+
+Needs: scripts/package builds in two stages; An installed window checks the daemon's version
+
+**Tests first:** `app/test/release.test.ts`.
+
+- Pure functions: the version from a tag, from a try, and from a bad tag; whether it is a prerelease; the bundle arguments for `sign` and `try`; the manifest and `SHA256SUMS`; the notes; and what `verify` makes of saved `codesign -dv` output, with a missing `runtime` flag and a wrong team.
+- The requirement equals `app/test/fixtures/requirement.txt`. Story 3 tests the helper against the same file.
+- `release.yml`, read as text and cut at each job's name: `sign` and `publish` run only for a tag, `sign` and `try` set `MOZAIC_VERSION`, only `sign` names the environment, every `uses:` is pinned to a full commit, and there is no `pull_request`.
+
+**Code**
+
+- `app/packaging/release.json`.
+- `scripts/release.ts`: pure functions, then the commands `version`, `bundle-args`, `verify`, `smoke`, `manifest`, and `notes` under `if (import.meta.main)`. `smoke` uses `runningVersion` from `app/src/main/daemon.ts`, leaving out the `+<commit>` a daemon adds to its version, and sends `mozaic mcp reads` the same lines as `an_agent_reads_several_tools_with_one_script_through_mozaic_mcp` in `crates/mozaicd/tests/daemon/mcp.rs`. It makes its folders under `/tmp`, so the socket's path stays under 104 bytes. It sets `HOME`, the three folders, `CLAUDE_CONFIG_DIR`, and `CLAUDE_PROJECT_DIR` to them, removes other `MOZAIC_` variables, and always stops its daemon, by the pid it started.
+- `.github/workflows/release.yml`: take the pinned actions from `checks.yml`. It has none for artifacts, so pin `actions/upload-artifact` and `actions/download-artifact` to a commit the same way. Pass `-c.mac.identity=-` in `try`. Leave out the helper's step and its line in `verify`. `publish` checks out the repository for the notes.
+- `docs/releasing.md`: a release, each secret, a try, and the spec's "Check by hand on the first release candidate".
+
+**Check:** the window tier, then `bun scripts/release.ts smoke <app>` on an app packaged from this branch. When the person you work with says so, push it from your worktree with `git push origin signed-releases:release-try/signed-releases` and get a passing `try` run before it merges. Look there at the time, the free disk, and whether that runner can draw the icon.

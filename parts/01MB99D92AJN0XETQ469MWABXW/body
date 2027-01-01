@@ -1,0 +1,28 @@
+Branch `package-in-two-stages`, stacked on `mozaic-knows-its-version`. Upstream.
+
+Needs: Mozaic knows its own version
+
+**Tests first:** `app/test/package.test.ts`. Copy `scripts/package` into a temporary folder laid out like the repository, with stand-ins on `PATH` for `cargo`, `rsync`, `bun`, `bunx`, `node`, and `plutil` that write down their arguments. Three more go where the script looks for them: Electron's program under `node_modules/electron/dist`, `target/release/mozaic`, and `scripts/icon-set`. `cargo` leaves three empty programs in `target/release`, `bun` prints `$MOZAIC_VERSION` when asked for `scripts/packageVersion.ts`, and `node` puts Electron in place. It proves:
+
+- `build` never calls `bunx`; `bundle` never calls `cargo`, `rsync`, or the window build; no stage does both, in today's order.
+- Arguments reach electron-builder whole, with a stage or without one.
+- Each stage reads `MOZAIC_VERSION`. `bundle` fails when the built app says another version.
+- `target/release/mozaic` builds the extensions; no debug build runs.
+- Electron is installed only when it is missing.
+- `mac.signIgnore` in `app/package.json`, as a regular expression, matches a `.wasm` and a picture under `sdk/` and not `sdk/target/release/mozaicd`.
+
+**Code:** `scripts/package`, with one function per stage; `app/package.json`; the `scripts/package` row of `docs/reference.md`.
+
+**Check:** the window tier. Then one real, unsigned build:
+
+```sh
+export CARGO_TARGET_DIR="$PWD/target" CSC_IDENTITY_AUTO_DISCOVERY=false MOZAIC_VERSION=0.2.0-rc.1
+scripts/heavy scripts/package build
+scripts/heavy scripts/package bundle -c.mac.identity=- -c.mac.notarize=false -c.buildVersion=7
+app=target/release-app/mac-arm64/Mozaic.app
+codesign --verify --deep --strict "$app"
+plutil -extract CFBundleVersion raw "$app/Contents/Info.plist"
+find "$app/Contents/Resources/sdk" -name '*.wasm' -exec xattr {} + | grep -c com.apple.cs
+```
+
+They say nothing, `7`, and `0`. `codesign -dv` shows a signature on the three programs in `sdk/target/release`.

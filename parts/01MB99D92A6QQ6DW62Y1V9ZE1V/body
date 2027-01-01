@@ -1,0 +1,9 @@
+Branch `update-go-back`, stacked on story 4. Fork-only.
+
+Needs: The update helper installs a version, or puts the old one back
+
+**Tests first:** `tests/going_back.rs`, with the "Going back" cases of the spec's Testing section, and the go-back that another Mozaic interrupts. In `cut_off.rs`, a go-back cut off at each step. Also: it asks only in a terminal, and answering no changes nothing. A test has no terminal, so the question is a function that takes whether there is one and the line typed.
+
+**Code:** `going_back.rs` for `go-back` and `forget`; the go-back branches of `run.rs` and `rollback.rs`; what an update may delete from `kept/`; the command for going back in `notes` of `scripts/release.ts`, with its test, and in `docs/releasing.md`.
+
+**Check:** the crate's tests and the window tier. By hand, carry on from story 4's update: `go-back`, return to the version put aside, then `forget`, looking at `status` and `versions/` after each.

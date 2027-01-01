@@ -1,0 +1,10 @@
+The design is the spec of the same name, and it wins where the two disagree. Work by the rules in "How to work from this plan" of "Separate development builds and the window's version check (plan)", including `apart` and its temporary home. What differs:
+
+- Only story 1 goes upstream. The rest are fork-only: cut them from the fork's `main` (`origin/main`) once what they need is merged there. Until then, cut from the branch the step names and merge in the others.
+- No issue is needed: nothing here changes the daemon, the host, or `reactor.wit`.
+- Keep edits to upstream files small; each can conflict at a sync.
+- Never run the helper on your own data, not even `status`. Left out, its folders are the installed app's. Use the tests, or story 3's `test_update`.
+- `/usr/bin/open` ignores `HOME`, so a helper that reopens Mozaic in a temporary home would open your real one. `test_update` never runs it.
+- Only the person you work with sets secrets, pushes tags, approves the `release` environment, and publishes drafts.
+
+The order is 1, 2, 3, 4. Then 5 and 7 can be built at the same time, and 6 follows 5.

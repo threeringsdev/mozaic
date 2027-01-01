@@ -1,0 +1,26 @@
+Branch `update-helper-stages`, stacked on story 2. Fork-only.
+
+Needs: Releases are built and signed from a tag
+
+**Test tools, first**
+
+- `World`, as in the spec's Testing section. It also holds what the spec's list leaves out: curl's allowed protocols (`=https` in the binary, `=http` for the local server), a second requirement for the helper's own copy (our team, without the app's bundle ID), the free space needed, the program that reopens the app, and the home folder. The log, the default folders, and the environment of a daemon it starts all come from that home, so a test never reaches yours.
+- `examples/fake_app.rs`, as the spec says, except where it reads how to act. A file added inside a signed app breaks its signature, so the check of every fake app would fail. It reads `<home>/fake-<version>.json` instead, with the version from its own `Info.plist`, so the old and the new app can act differently. It answers the WebSocket upgrade by hand, so no new package is needed.
+- `examples/test_update.rs`: the same entry point as the binary, with its `World` read from the file `TEST_UPDATE_WORLD` names, which the copy in `versions/helper/` inherits. Tests that need a process run this.
+- `tests/common/mod.rs`: signs one fake app for each version the tests use (0.2.0, 0.2.1, 0.2.2), once per test run, under a file lock in `CARGO_TARGET_TMPDIR` since nextest gives each test its own process, and clones them for each test. It also signs a copy of `test_update` with `--identifier test.mozaic.helper`, which the second requirement names: cargo's own signature has a name that changes with each build. Every process gets the test's `HOME`. Cargo doesn't build examples when you pass `--test`; if they are missing, say so.
+
+**Tests first**
+
+- `tests/fetching.rs`: the "Fetching" cases of the spec's Testing section, both channels, a 404, each manifest that is refused, and `discard`. The local server is a `TcpListener` that counts requests.
+- `tests/locks.rs`: a second `fetch` says `updating`; with `update.lock` held, the zip is kept for the next look.
+- `tests/files.rs`: `staged.json` and `skipped.json` with an extra field, broken, and with `format` 2.
+- Unit tests for semver order across channels, and the requirement against story 2's fixture.
+- `ciPlan.test.ts`: `app/packaging/release.json` runs both halves, since Rust now compiles it in. `deployPlan.test.ts`: a change to `crates/mozaic-update` doesn't rebuild your extensions.
+
+**Code**
+
+- `crates/mozaic-update`, with `world.rs`, `fetching.rs`, `checking.rs` (an app's signature, version, and macOS), `state.rs` (the files and locks), `status.rs`, and a thin `main.rs`. `status` also gives the release page's address and the log's path, which story 6 shows. Use only packages the workspace already has.
+- A row in `KNOWN` in `scripts/ciPlan.ts`, before the `app` one, and `mozaic-update` in `NOT_COMPILED_INTO_EXTENSIONS` in `scripts/deployPlan.ts`.
+- `release.yml`: step 4 of `build`, and the same step for a try. `verify` gains `mozaic-update`.
+
+**Check:** `scripts/heavy cargo nextest run -p mozaic-update`, the window tier, and another `release-try/` run, whose app has the helper.

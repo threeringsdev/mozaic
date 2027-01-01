@@ -1,0 +1,15 @@
+Branch `update-on-open`, stacked on story 4, with `slow-first-start` in it. Fork-only.
+
+Needs: The update helper installs a version, or puts the old one back; A slow first start after an update
+
+**Tests first:** `app/test/updateHook.test.ts`, with the helper, clock, small window, message, relaunch, and quit all passed in. It proves each case the spec's Testing section lists. Also: no daemon starts while it waits, a helper that is missing or unreadable opens Mozaic as usual, and a checkout or test window never asks.
+
+**Code**
+
+- `app/src/main/updateHook.ts`: a pure function from the helper's answer to what to do, and a loop around it. It gives `startingWindow.ts` its own words.
+- `main.ts`: one call in `app.whenReady()` before `started(openWindow)`, which goes on only when the hook says to open.
+- Pass the folders `settleFolders` gave. If "The window and scripts follow a folder choice" isn't in yet, pass only the folders whose variable is set; the helper's defaults cover the rest.
+
+**Check:** the window tier, and `scripts/window` with a steps file that only opens the window. By hand, a packaged copy as in story 6, with a script that answers `wait` a few times and then `open`: `Updating Mozaic` shows, then Mozaic opens by itself. `app.relaunch()` keeps the environment, so that home too. Try `resume` with a refusal. Put pictures of the window and both messages in the pull request.
+
+Once this is in, the person you work with publishes two release candidates and goes through "Check by hand on the first two with the updater" in the spec.

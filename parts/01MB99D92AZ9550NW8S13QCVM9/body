@@ -1,0 +1,20 @@
+Branch `updater-extension`, stacked on story 5. Fork-only.
+
+Needs: You can go back to a kept version
+
+**Tests first**
+
+- `src/folds.rs`: a test for each row of "What shows", several at once, their order, the chip, the kept list, and each confirmation. Call `mozaic_design::check` on the blocks.
+- `src/deciding.rs`, a pure module from what happened to what to do: every reactor case in the spec's Testing section.
+- `tests/updating.rs`, one `#[ignore]` test for the wiring with `mozaic_test::Rig`, whose processes are already scripted: `status` runs first, a staged version shows, and `when-quiet` runs the helper with the three folders. The first `apply --when-quiet` runs at once and the 10 seconds come after it, so the test waits for no timer. `Rig` says `MOZAIC_BIN` is the checkout's, where this extension does nothing, so give `Rig` a way to choose it.
+- `crates/mozaic-host/tests/reactors.rs`: a process in its own session outlives its extension. The `echo` fixture gains a `detach <seconds>` command beside `hold`, which uses `/usr/bin/perl` for `setsid`, since macOS has no such program. The host makes each child the leader of its group, and `setsid` fails for a leader, so perl forks first and the child calls it, then runs `/bin/sleep`. The test starts a `hold` too: once that is gone, the detached one is still there. End it in the test, also when the test fails, or it sleeps for a day.
+
+**Code**
+
+- `extensions/updater/`, laid out as `extensions/devtools`: `mozaic.toml`, `ABOUT.md`, `Cargo.toml`, `build.rs`, `wit/updater.wit`, `src/{lib,folds,showing,deciding,reactor}.rs`. Model the chip and banners on devtools' `deploys.rs`, and the minute of `Updated` on `updated_for_a_minute`, recording `dismissed` at its end.
+- The helper is `$MOZAIC_BIN/mozaic-update`. An extension isn't told the data folder: it is the parent of `MOZAIC_SOCKET`. The other two are `MOZAIC_CONFIG_DIR` and `MOZAIC_CACHE_DIR`.
+- A fold can't read `MOZAIC_BIN`. So let `standing`'s installed version be optional; without one the popover says `This Mozaic is built from source, so it updates with git.`
+- `hidden-apps` in `extensions/canvas/mozaic.toml` gains `mozaic:devtools/update`. Someone with their own `hidden-apps` sees both buttons; say so in the pull request.
+- `notes` in `scripts/release.ts` no longer says to install the next version by hand.
+
+**Check:** `scripts/loop updater` while you work. Then `scripts/build-wasm`, `cargo nextest run -p updater-extension -p canvas-extension -p catalog-extension -p mozaic-host --run-ignored all`, `cargo nextest run -p mozaicd --test daemon --run-ignored all -E 'test(every_built_extension_loads)'`, and `cargo test -p mozaicd --bin mozaic`, which lints every shipped extension. To look at it, start a packaged copy in the temporary home, with a script that prints saved `status` answers in place of its `mozaic-update`. The pull request shows each banner and chip, in light and dark, and lists the spec's open questions about them.

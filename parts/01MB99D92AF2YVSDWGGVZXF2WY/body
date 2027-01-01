@@ -1,0 +1,28 @@
+Branch `update-helper-installs`, stacked on story 3. Fork-only.
+
+Needs: The update helper finds and stages a version; One daemon per data folder; An installed window checks the daemon's version
+
+This is the largest story. Make it three commits, each passing: the decisions, a run that succeeds or rolls back, then `resume`.
+
+**Tests first**
+
+- Unit tests with no process: every row of `next`, `resume`, and the two tables in "Which daemon may be stopped", as functions from what was found to what to do. Also the new daemon's environment, and the arguments that reopen the app, with the default folders and with others.
+- `tests/quiet.rs`: a `claudes` that hangs, and the sentence of `mozaic`, pinned with `include_str!` of `crates/mozaicd/src/bin/mozaic/main.rs`.
+- `tests/installing.rs`: success; each failure row, with the app and databases compared byte for byte; whose daemon; another Mozaic taking the lock; two runs at once; `update.lock` free afterwards with the daemon still running; no window running means none opened.
+- `tests/cut_off.rs`: `test_update` ends itself at the step its file names, before and after that step's work, and then `resume` runs. Also an unreadable `update.json`, and a named helper that is gone or not ours.
+- `tests/files.rs` gains `update.json`, `outcome.json`, and `kept.json`.
+
+**Code:** `daemon.rs` (finding it with `lsof` and `ps`, its version, stopping, starting), `quiet.rs`, `next.rs`, `run.rs` (the steps), `rollback.rs`, `resume.rs`, and `starting_copy.rs`, which clones the helper, calls `setsid`, and passes on the one line.
+
+- Ask for the version with a plain upgrade request on the socket, and read only the headers.
+- Resolve links in the app's path and in what `ps` says before comparing them: `/tmp` and `/var` are links.
+
+**Check:** the crate's tests. Then by hand, with two packaged builds, `0.2.0-rc.1` and `0.2.0-rc.2`, each in a folder of its own:
+
+1. Lay out a folder as GitHub does, with `releases/latest/download/manifest.json` and the second's zip in `releases/download/v0.2.0-rc.2/`. Make them with `ditto` and `scripts/release.ts manifest`, and serve the folder with `python3 -m http.server --bind 127.0.0.1`.
+2. Sign a copy of `test_update` as the tests do. Point its file at that server, the first app, the temporary home and its folders, `identifier "com.autumn-air.mozaic"`, and `/usr/bin/true` as the program that reopens the app.
+3. Start the first app by its program with `apart`, open a shell in it, and leave it open.
+4. Run `fetch` and `apply --now` with `apart` too. The window closes.
+5. The app at that path says rc.2, and `apart <that app's mozaic> health` says `writer ok`. Start it by its program again: the shell still works.
+
+Do it again from a fresh copy of the first app and a new temporary home, with a second build whose `mozaicd` is a script that exits with 1, signed again ad hoc before it is zipped: rc.1 and its data are back. Stop each daemon with `apart <app's mozaic> stop`. Put both `update.log` files in the pull request.
