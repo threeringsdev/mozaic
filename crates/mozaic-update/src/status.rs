@@ -4,6 +4,7 @@ use semver::Version;
 use serde::Serialize;
 
 use crate::checking;
+use crate::runs::{self, Outcome, PutAside, Step};
 use crate::state::{self, Skip};
 use crate::world::World;
 
@@ -12,6 +13,9 @@ pub struct Status {
     installed: Release,
     staged: Option<Release>,
     skipped: Vec<LeftAlone>,
+    kept: Vec<PutAside>,
+    outcome: Option<Outcome>,
+    step: Option<Step>,
     log: PathBuf,
 }
 
@@ -41,6 +45,9 @@ pub fn status(world: &World) -> anyhow::Result<Status> {
         installed: release(checking::version_of(&world.app)?),
         staged: state::staged(world).map(release),
         skipped: skipped.collect(),
+        kept: runs::kept(world),
+        outcome: runs::outcome(world).readable(),
+        step: runs::update(world).readable().map(|update| update.step),
         log: world.log_file(),
     })
 }

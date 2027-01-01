@@ -10,11 +10,13 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::problem::Problem;
+use crate::runs;
 use crate::world::World;
 
 pub const APP: &str = "Mozaic.app";
 
 const FORMAT: u64 = 1;
+const UPDATE_LOCK: &str = "update.lock";
 const ONLY_YOURS: u32 = 0o700;
 const TRIES_AGAIN: Duration = Duration::from_millis(20);
 
@@ -25,10 +27,19 @@ struct Saved<T> {
     content: T,
 }
 
-enum Found<T> {
+pub enum Found<T> {
     Nothing,
     Unreadable,
     Read(T),
+}
+
+impl<T> Found<T> {
+    pub fn readable(self) -> Option<T> {
+        match self {
+            Found::Read(content) => Some(content),
+            Found::Nothing | Found::Unreadable => None,
+        }
+    }
 }
 
 #[derive(Deserialize, Serialize)]
@@ -78,6 +89,14 @@ fn staged_folder(world: &World) -> PathBuf {
     versions(world).join("staged")
 }
 
+pub fn staged_app(world: &World) -> PathBuf {
+    staged_folder(world).join(APP)
+}
+
+pub fn forget_staged(world: &World) -> anyhow::Result<()> {
+    remove(&staged_file(world))
+}
+
 fn staged_file(world: &World) -> PathBuf {
     staged_folder(world).join("staged.json")
 }
@@ -90,12 +109,21 @@ pub fn lock_download(world: &World) -> anyhow::Result<File> {
     lock(world, "download.lock", Duration::ZERO)
 }
 
+pub fn lock_for_a_run(world: &World) -> anyhow::Result<File> {
+    lock(world, UPDATE_LOCK, world.limits.lock)
+}
+
 pub fn lock_between_runs(world: &World) -> anyhow::Result<File> {
-    let lock = lock(world, "update.lock", world.limits.lock)?;
-    if versions(world).join("update.json").exists() {
+    let lock = lock_for_a_run(world)?;
+    if runs::update_file(world).exists() {
         return Err(Problem::updating().into());
     }
     Ok(lock)
+}
+
+pub fn is_updating(world: &World) -> bool {
+    File::open(versions(world).join(UPDATE_LOCK))
+        .is_ok_and(|lock| matches!(lock.try_lock_shared(), Err(TryLockError::WouldBlock)))
 }
 
 fn lock(world: &World, name: &str, limit: Duration) -> anyhow::Result<File> {
@@ -122,7 +150,7 @@ fn lock(world: &World, name: &str, limit: Duration) -> anyhow::Result<File> {
     }
 }
 
-fn make_yours(folder: &Path) -> anyhow::Result<()> {
+pub fn make_yours(folder: &Path) -> anyhow::Result<()> {
     DirBuilder::new()
         .recursive(true)
         .mode(ONLY_YOURS)
@@ -133,10 +161,7 @@ fn make_yours(folder: &Path) -> anyhow::Result<()> {
 
 pub fn staged(world: &World) -> Option<Version> {
     match read::<Staged>(world, &staged_file(world)) {
-        Found::Read(staged) => staged_folder(world)
-            .join(APP)
-            .is_dir()
-            .then_some(staged.version),
+        Found::Read(staged) => staged_app(world).is_dir().then_some(staged.version),
         Found::Nothing | Found::Unreadable => None,
     }
 }
@@ -145,13 +170,13 @@ pub fn stage(world: &World, app: &Path, version: &Version) -> anyhow::Result<()>
     unstage(world)?;
     let folder = staged_folder(world);
     make_yours(&folder)?;
-    fs::rename(app, folder.join(APP)).context("moving the checked app into staged")?;
+    fs::rename(app, staged_app(world)).context("moving the checked app into staged")?;
     let version = version.clone();
     write(&staged_file(world), Staged { version })
 }
 
 pub fn unstage(world: &World) -> anyhow::Result<()> {
-    remove(&staged_file(world))?;
+    forget_staged(world)?;
     remove(&staged_folder(world))
 }
 
@@ -184,7 +209,7 @@ pub fn start_skips_again(world: &World) -> anyhow::Result<()> {
     write(&skipped_file(world), Skipped::default())
 }
 
-fn read<T: DeserializeOwned>(world: &World, path: &Path) -> Found<T> {
+pub fn read<T: DeserializeOwned>(world: &World, path: &Path) -> Found<T> {
     let said = match fs::read(path) {
         Err(error) if error.kind() == ErrorKind::NotFound => return Found::Nothing,
         Err(error) => error.to_string(),
@@ -198,7 +223,7 @@ fn read<T: DeserializeOwned>(world: &World, path: &Path) -> Found<T> {
     Found::Unreadable
 }
 
-fn write(path: &Path, content: impl Serialize) -> anyhow::Result<()> {
+pub fn write(path: &Path, content: impl Serialize) -> anyhow::Result<()> {
     let saved = Saved {
         format: FORMAT,
         content,

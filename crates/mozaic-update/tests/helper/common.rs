@@ -52,8 +52,19 @@ impl Place {
                 look: SOON,
                 stall: SOON,
                 lock: Duration::from_millis(50),
+                check: SOON,
+                quiet: SOON,
+                says: SOON,
+                window: SOON,
+                stop: SOON,
+                copy: SOON,
+                start: SOON,
+                again: Duration::from_millis(50),
+                looks: Duration::from_millis(10),
+                health: SOON,
             },
             fixed_time: Some(0),
+            interrupted: None,
         };
         Place {
             home,
@@ -145,6 +156,14 @@ impl Place {
     }
 }
 
+impl Drop for Place {
+    fn drop(&mut self) {
+        for (pid, _) in self.processes() {
+            self.signal(pid, libc::SIGKILL);
+        }
+    }
+}
+
 impl Said {
     pub fn is(&self, found: Option<&str>, staged: Option<&str>) {
         assert_eq!(self.json, json!({ "found": found, "staged": staged }));
@@ -167,6 +186,7 @@ pub fn said(child: Child) -> Said {
     }
 }
 
+#[track_caller]
 pub fn until(what: &str, mut holds: impl FnMut() -> bool) {
     let deadline = Instant::now() + SOON;
     while !holds() {

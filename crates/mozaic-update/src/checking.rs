@@ -4,14 +4,18 @@ use anyhow::Context;
 use semver::Version;
 
 use crate::problem::Problem;
-use crate::tools::{ran, text, tool};
+use crate::tools::{ran, ran_within, text, tool};
 use crate::world::World;
 
 pub fn check(world: &World, app: &Path, expected: &Version) -> anyhow::Result<()> {
-    let signature = ran(tool("/usr/bin/codesign")
-        .args(["--verify", "--deep", "--strict"])
-        .arg(format!("-R={}", world.requirement))
-        .arg(app))?;
+    let signature = ran_within(
+        tool("/usr/bin/codesign")
+            .args(["--verify", "--deep", "--strict"])
+            .arg(format!("-R={}", world.requirement))
+            .arg(app),
+        world.limits.check,
+    )?
+    .with_context(|| format!("checking {} took too long", app.display()))?;
     if !signature.status.success() {
         world.log(&text(&signature.stderr));
         let sentence = "The update isn't signed by Mozaic's developer, so it wasn't installed.";

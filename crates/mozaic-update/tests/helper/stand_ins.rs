@@ -1,41 +1,25 @@
 use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
-use std::process::{Child, Command, ExitStatus};
+use std::process::{Command, ExitStatus, Output, Stdio};
 
 use mozaic_update::PROGRAMS;
 use serde_json::json;
 
 use crate::common::{Place, sign, until};
 
-struct Running(Child);
-
-impl Drop for Running {
-    fn drop(&mut self) {
-        drop(self.0.kill());
-        drop(self.0.wait());
-    }
-}
-
-fn program(place: &Place, name: &str) -> Command {
-    let mut command = Command::new(place.world.app.join(PROGRAMS).join(name));
-    command.env_clear().env("HOME", place.home());
-    command
-}
-
-fn daemon(place: &Place) -> Running {
-    Running(program(place, "mozaicd").spawn().unwrap())
-}
-
 fn ended(place: &Place) -> ExitStatus {
-    program(place, "mozaicd").status().unwrap()
+    let daemon = format!("{PROGRAMS}/mozaicd");
+    place.program(&place.world.app, &daemon).status().unwrap()
 }
 
-fn acts(place: &Place, version: &str, acts: serde_json::Value) {
-    std::fs::write(
-        place.home().join(format!("fake-{version}.json")),
-        acts.to_string(),
-    )
-    .unwrap();
+fn health(place: &Place) -> Output {
+    let mozaic = format!("{PROGRAMS}/mozaic");
+    place
+        .program(&place.world.app, &mozaic)
+        .arg("health")
+        .stdout(Stdio::piped())
+        .output()
+        .unwrap()
 }
 
 fn upgraded(place: &Place) -> String {
@@ -55,31 +39,29 @@ fn upgraded(place: &Place) -> String {
 #[test]
 fn the_stand_in_daemon_holds_the_lock_and_says_its_apps_version() {
     let place = Place::with("0.2.1");
-    let _running = daemon(&place);
+    let _running = place.daemon_of(&place.world.app);
     assert!(upgraded(&place).contains("\r\nx-mozaic-version: 0.2.1\r\n"));
     assert_eq!(ended(&place).code(), Some(75));
-    let health = program(&place, "mozaic").arg("health").output().unwrap();
-    assert!(health.stdout.starts_with(b"writer ok, "));
+    assert!(health(&place).stdout.starts_with(b"writer ok, "));
 }
 
 #[test]
 fn a_stand_in_acts_as_the_file_for_its_version_says() {
     let place = Place::with("0.2.1");
-    acts(&place, "0.2.0", json!({ "mozaicd": { "exits": 1 } }));
-    acts(
-        &place,
+    place.acts("0.2.0", &json!({ "mozaicd": { "exits": 1 } }));
+    place.acts(
         "0.2.1",
-        json!({
+        &json!({
             "mozaicd": { "says": "0.9.0", "adds": "a line" },
             "mozaic": { "writer": "stuck" },
         }),
     );
-    let _running = daemon(&place);
+    let running = place.daemon_of(&place.world.app);
     assert!(upgraded(&place).contains("x-mozaic-version: 0.9.0"));
-    let health = program(&place, "mozaic").arg("health").output().unwrap();
-    assert!(health.stdout.starts_with(b"writer stuck, "));
+    assert!(health(&place).stdout.starts_with(b"writer stuck, "));
     let log = place.world.folders.data.join("log.sqlite");
     assert_eq!(std::fs::read_to_string(log).unwrap(), "a line\n");
+    drop(running);
     place.install("0.2.0");
     assert_eq!(ended(&place).code(), Some(1));
 }

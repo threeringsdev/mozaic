@@ -128,6 +128,9 @@ fn status_says_what_is_installed_staged_and_skipped_and_where_to_read_more() {
             "installed": { "version": "0.2.0", "page": page("0.2.0") },
             "staged": null,
             "skipped": [],
+            "kept": [],
+            "outcome": null,
+            "step": null,
             "log": log,
         })
     );
@@ -150,7 +153,95 @@ fn status_says_what_is_installed_staged_and_skipped_and_where_to_read_more() {
                 "sha256": sha256(b"not a zip"),
                 "problem": "The download didn't match, so it was thrown away.",
             }],
+            "kept": [],
+            "outcome": null,
+            "step": null,
             "log": log,
         })
     );
+}
+
+fn unreadable(real: &Value) -> [String; 3] {
+    [
+        "{".to_owned(),
+        json!({ "format": 1 }).to_string(),
+        in_format_2(real.clone()),
+    ]
+}
+
+#[test]
+fn the_last_outcome_is_read_with_a_later_helpers_fields_and_is_none_when_it_cant_be() {
+    let place = Place::with("0.2.0");
+    place.release("0.2.1");
+    place.fetch();
+    let outcome = json!({
+        "format": 1, "id": "1-1", "run": "apply", "kind": "applied",
+        "from": "0.1.9", "to": "0.2.0", "at": 1,
+    });
+    place.write("outcome.json", &with_more(outcome.clone()));
+    let found = place.update(&["status"]).json["outcome"].clone();
+    assert_eq!(found["kind"], "applied");
+    assert_eq!(found["to"], "0.2.0");
+    assert_eq!(place.next(), "apply");
+    for text in unreadable(&outcome) {
+        place.write("outcome.json", &text);
+        assert_eq!(place.update(&["status"]).json["outcome"], Value::Null);
+        assert_eq!(place.next(), "open", "{text}");
+    }
+    assert!(place.log().contains("outcome.json can't be read"));
+}
+
+#[test]
+fn nothing_installs_by_itself_while_the_list_of_skipped_versions_cant_be_read() {
+    let place = Place::with("0.2.0");
+    place.release("0.2.1");
+    place.fetch();
+    let skipped = json!({ "format": 1, "versions": [] });
+    place.write("skipped.json", &with_more(skipped.clone()));
+    assert_eq!(place.next(), "apply");
+    for text in unreadable(&skipped) {
+        place.write("skipped.json", &text);
+        assert_eq!(place.next(), "open", "{text}");
+    }
+}
+
+#[test]
+fn a_kept_version_is_listed_also_when_its_file_cant_be_read() {
+    let place = Place::with("0.2.1");
+    let kept = json!({
+        "format": 1, "madeBy": "update", "version": "0.2.0", "bytes": 12, "at": 1,
+    });
+    let folder = |id: &str| place.versions().join("kept").join(id);
+    place.write("kept/0.2.0-1/kept.json", &with_more(kept.clone()));
+    assert_eq!(
+        place.update(&["status"]).json["kept"],
+        json!([{
+            "id": "0.2.0-1", "folder": folder("0.2.0-1"),
+            "madeBy": "update", "version": "0.2.0", "bytes": 12, "at": 1,
+        }])
+    );
+    for text in unreadable(&kept) {
+        place.write("kept/0.2.0-1/kept.json", &text);
+        assert_eq!(
+            place.update(&["status"]).json["kept"],
+            json!([{ "id": "0.2.0-1", "folder": folder("0.2.0-1") }])
+        );
+    }
+}
+
+#[test]
+fn status_says_the_step_of_a_run() {
+    let place = Place::with("0.2.0");
+    let update = json!({
+        "format": 1, "run": "apply", "helper": "h", "app": "/a", "from": "0.2.0",
+        "to": "0.2.1", "step": "swapping", "reopen": false, "onlyTurnedAway": true,
+    });
+    place.write("update.json", &with_more(update.clone()));
+    assert_eq!(place.update(&["status"]).json["step"], "swapping");
+    let mut unknown = update.clone();
+    unknown["step"] = json!("polishing");
+    for text in unreadable(&update).into_iter().chain([unknown.to_string()]) {
+        place.write("update.json", &text);
+        assert_eq!(place.update(&["status"]).json["step"], Value::Null);
+    }
 }
