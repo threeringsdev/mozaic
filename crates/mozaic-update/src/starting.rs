@@ -5,7 +5,7 @@ use semver::Version;
 
 use crate::daemon::{self, ALREADY_RUNNING, Origin, Said};
 use crate::problem::Problem;
-use crate::processes::{LOOKS_AGAIN, is_running, started};
+use crate::processes::{is_running, started};
 use crate::runs::Started;
 use crate::world::World;
 
@@ -61,6 +61,7 @@ pub fn start_and_wait(
                 Then::Fail => return Err(Problem::other(ANOTHER_STARTED).into()),
                 Then::Start if last_start.is_none_or(|at| at.elapsed() >= world.limits.again) => {
                     record(Event::MayTouchData)?;
+                    world.reaches("before spawned");
                     let daemon = daemon::start(world)?;
                     world.reaches("spawned");
                     record(Event::Started(started(i32::try_from(daemon.id())?)))?;
@@ -77,7 +78,7 @@ pub fn start_and_wait(
         if Instant::now() >= deadline {
             return Err(Problem::other(TOOK_TOO_LONG).into());
         }
-        std::thread::sleep(LOOKS_AGAIN);
+        std::thread::sleep(world.limits.looks);
     }
     Ok(())
 }

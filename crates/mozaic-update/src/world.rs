@@ -40,6 +40,7 @@ pub struct Limits {
     pub copy: Duration,
     pub start: Duration,
     pub again: Duration,
+    pub looks: Duration,
     pub health: Duration,
 }
 
@@ -57,7 +58,13 @@ pub struct World {
     pub free_space: u64,
     pub limits: Limits,
     pub fixed_time: Option<u64>,
-    pub ends_at: Option<String>,
+    pub interrupted: Option<Interruption>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct Interruption {
+    pub at: String,
+    pub signal: i32,
 }
 
 impl Folders {
@@ -107,10 +114,11 @@ impl World {
                 copy: Duration::from_secs(120),
                 start: Duration::from_secs(180),
                 again: Duration::from_secs(2),
+                looks: Duration::from_millis(100),
                 health: Duration::from_secs(30),
             },
             fixed_time: None,
-            ends_at: None,
+            interrupted: None,
         }
     }
 
@@ -139,8 +147,10 @@ impl World {
     }
 
     pub fn reaches(&self, place: &str) {
-        if self.ends_at.as_deref() == Some(place) {
-            unsafe { libc::kill(libc::getpid(), libc::SIGKILL) };
+        if let Some(Interruption { at, signal }) = &self.interrupted
+            && at == place
+        {
+            unsafe { libc::kill(libc::getpid(), *signal) };
         }
     }
 

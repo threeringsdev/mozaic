@@ -11,7 +11,7 @@ use semver::Version;
 
 use crate::environment::with_own_environment;
 use crate::problem::Problem;
-use crate::processes::{LOOKS_AGAIN, program_of, resolved, started};
+use crate::processes::{program_of, resolved, started};
 use crate::releases::is_higher;
 use crate::runs::Started;
 use crate::tools::{in_own_session, ran_within, text};
@@ -90,7 +90,7 @@ pub fn holder(world: &World) -> anyhow::Result<Option<Holder>> {
         if pids.len() < 2 || Instant::now() >= settled_by {
             return first_to_mind(world, &pids);
         }
-        std::thread::sleep(LOOKS_AGAIN);
+        std::thread::sleep(world.limits.looks);
     }
 }
 

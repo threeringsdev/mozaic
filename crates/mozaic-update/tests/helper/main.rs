@@ -3,6 +3,7 @@ mod running;
 mod server;
 
 mod commands;
+mod cut_off;
 mod fetching;
 mod files;
 mod installing;

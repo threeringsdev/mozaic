@@ -2,7 +2,7 @@ use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader, ErrorKind, Write};
 use std::os::fd::AsRawFd;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -10,12 +10,16 @@ use anyhow::Context;
 use serde_json::Value;
 
 use crate::problem::Problem;
+use crate::runs;
 use crate::state::{self, versions};
-use crate::tools::in_own_session;
+use crate::tools::{in_own_session, ran, tool};
 use crate::world::World;
 
 pub fn hand_over(world: &World, work: &[&str]) -> anyhow::Result<Value> {
-    let copy = own_copy(world)?;
+    let (copy, work) = match copy_that_was_cut_off(world)? {
+        Some(copy) => (copy, &["resume"][..]),
+        None => (own_copy(world)?, work),
+    };
     let log = world.open_log()?;
     let started = in_own_session(&mut Command::new(&copy))
         .arg("run")
@@ -52,6 +56,22 @@ fn places(world: &World) -> Vec<OsString> {
     .into_iter()
     .flat_map(|(name, folder)| [name.into(), folder.clone().into_os_string()])
     .collect()
+}
+
+fn copy_that_was_cut_off(world: &World) -> anyhow::Result<Option<PathBuf>> {
+    let Some(update) = runs::update(world).readable() else {
+        return Ok(None);
+    };
+    let copy = helpers(world).join(&update.helper);
+    let is_a_plain_name = Path::new(&update.helper).file_name() == Some(update.helper.as_ref());
+    if !is_a_plain_name || !copy.is_file() {
+        return Ok(None);
+    }
+    let signature = ran(tool("/usr/bin/codesign")
+        .args(["--verify", "--strict"])
+        .arg(format!("-R={}", world.helper_requirement))
+        .arg(&copy))?;
+    Ok(signature.status.success().then_some(copy))
 }
 
 fn own_copy(world: &World) -> anyhow::Result<PathBuf> {

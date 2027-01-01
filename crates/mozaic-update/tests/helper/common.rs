@@ -60,10 +60,11 @@ impl Place {
                 copy: SOON,
                 start: SOON,
                 again: Duration::from_millis(50),
+                looks: Duration::from_millis(10),
                 health: SOON,
             },
             fixed_time: Some(0),
-            ends_at: None,
+            interrupted: None,
         };
         Place {
             home,
@@ -157,17 +158,8 @@ impl Place {
 
 impl Drop for Place {
     fn drop(&mut self) {
-        let home = self.home().canonicalize().unwrap();
-        let listed = Command::new("/bin/ps")
-            .args(["-xww", "-o", "pid=,comm="])
-            .output()
-            .unwrap();
-        for line in String::from_utf8_lossy(&listed.stdout).lines() {
-            let (pid, program) = line.trim_start().split_once(' ').unwrap_or_default();
-            let program = Path::new(program.trim());
-            if program.starts_with(&home) || program.starts_with(self.home()) {
-                drop(Command::new("/bin/kill").args(["-9", pid]).output());
-            }
+        for (pid, _) in self.processes() {
+            self.signal(pid, libc::SIGKILL);
         }
     }
 }
@@ -194,6 +186,7 @@ pub fn said(child: Child) -> Said {
     }
 }
 
+#[track_caller]
 pub fn until(what: &str, mut holds: impl FnMut() -> bool) {
     let deadline = Instant::now() + SOON;
     while !holds() {

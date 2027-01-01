@@ -10,8 +10,6 @@ use crate::runs::Started;
 use crate::tools::{ran, text, tool};
 use crate::world::World;
 
-pub const LOOKS_AGAIN: Duration = Duration::from_millis(100);
-
 const WINDOW: &str = "Contents/MacOS/Mozaic";
 
 struct Listed {

@@ -15,6 +15,12 @@ fn files_of(database: &str) -> [String; 3] {
     ["", "-wal", "-shm"].map(|ending| format!("{database}{ending}"))
 }
 
+pub fn are_there(world: &World) -> bool {
+    DATABASES
+        .iter()
+        .all(|database| world.folders.data.join(database).is_file())
+}
+
 pub fn save(world: &World, into: &Path) -> anyhow::Result<()> {
     let limit = Limit::starting_now(world);
     for file in DATABASES.iter().flat_map(|database| files_of(database)) {

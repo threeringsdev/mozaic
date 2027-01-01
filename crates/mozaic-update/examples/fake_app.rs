@@ -59,6 +59,7 @@ fn main() -> anyhow::Result<ExitCode> {
         }
         "mozaic" => health(&data, &acts),
         _ => {
+            std::fs::write(home.join("window"), std::process::id().to_string())?;
             std::thread::sleep(LONGEST);
             Ok(ExitCode::SUCCESS)
         }

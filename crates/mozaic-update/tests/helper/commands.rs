@@ -16,7 +16,9 @@ fn a_command_it_doesnt_know_prints_how_to_use_it() {
         &["apply"],
         &["apply", "--now", "--when-quiet"],
         &["apply", "--now", "--app", "/a/Mozaic.app"],
+        &["resume", "--now"],
         &["run", "apply"],
+        &["run", "fetch", "--app", "/a/Mozaic.app"],
     ] {
         let output = place
             .starting(args)

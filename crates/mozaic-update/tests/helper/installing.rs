@@ -1,12 +1,11 @@
 use std::fs;
 use std::io::Write;
-use std::process::Command;
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
 use crate::common::{Place, app, names_in, sign, until};
-use crate::running::{Files, files_in, files_of, started};
+use crate::running::{Files, files_in, files_of, flagged, ps, with_line};
 
 const ANOTHER: &str = "Another Mozaic started on this data.";
 const UNSIGNED: &str = "The update isn't signed by Mozaic's developer, so it wasn't installed.";
@@ -193,14 +192,6 @@ fn nothing_changes_when_the_window_or_the_daemon_wont_stop() {
     assert!(old.is_running());
 }
 
-fn locked(file: &std::path::Path, flag: &str) {
-    let done = Command::new("/usr/bin/chflags")
-        .arg(flag)
-        .arg(file)
-        .status();
-    assert!(done.unwrap().success());
-}
-
 fn ran_into_a_problem(place: &Place) -> String {
     format!(
         "Mozaic's update helper ran into a problem. What went wrong is in {}.",
@@ -230,9 +221,9 @@ fn the_installed_app_goes_on_when_its_data_cant_be_saved_or_the_apps_cant_be_exc
     assert_eq!(place.reopened().len(), 1);
 
     let staged = place.versions().join("staged/Mozaic.app");
-    locked(&staged, "uchg");
+    flagged(&staged, "uchg");
     place.applies();
-    locked(&staged, "nouchg");
+    flagged(&staged, "nouchg");
     wasnt_applied(&place, &before, &ran_into_a_problem(&place));
     until("the old daemon", || {
         place.daemon_says().as_deref() == Some("0.2.0")
@@ -256,22 +247,26 @@ fn a_new_version_that_stops_is_rolled_back_with_what_it_wrote() {
     stays_alone_when_staged_again(&place);
 }
 
+fn never_answers(acts: &Value) {
+    let mut place = Place::ready("0.2.1");
+    let before = before(&place);
+    place.new_daemon(acts);
+    place.world.limits.start = Duration::from_secs(3);
+    place.world.limits.stop = Duration::from_secs(1);
+    place.applies();
+    let why = "The new version didn't answer within 3 minutes.";
+    was_rolled_back(&place, &before, why);
+    assert_eq!(place.daemon_says().as_deref(), Some("0.2.0"));
+}
+
 #[test]
 fn a_new_version_that_never_answers_is_stopped_and_rolled_back() {
-    for acts in [
-        json!({ "adds": "late", "neverAnswers": true, "ignoresSigterm": true }),
-        json!({ "adds": "wrong", "says": "0.2.2" }),
-    ] {
-        let mut place = Place::ready("0.2.1");
-        let before = before(&place);
-        place.new_daemon(&acts);
-        place.world.limits.start = Duration::from_secs(3);
-        place.world.limits.stop = Duration::from_secs(1);
-        place.applies();
-        let why = "The new version didn't answer within 3 minutes.";
-        was_rolled_back(&place, &before, why);
-        assert_eq!(place.daemon_says().as_deref(), Some("0.2.0"));
-    }
+    never_answers(&json!({ "adds": "late", "neverAnswers": true, "ignoresSigterm": true }));
+}
+
+#[test]
+fn a_new_version_that_says_another_version_is_rolled_back() {
+    never_answers(&json!({ "adds": "wrong", "says": "0.2.2" }));
 }
 
 #[test]
@@ -337,9 +332,9 @@ fn the_old_app_is_kept_too_when_its_data_cant_be_put_back() {
         place.step().as_deref() == Some("starting")
     });
     let content = place.world.folders.data.join("content.sqlite");
-    locked(&content, "uchg");
+    flagged(&content, "uchg");
     let outcome = place.ended();
-    locked(&content, "nouchg");
+    flagged(&content, "nouchg");
     assert_eq!(outcome["kind"], "rollback-incomplete", "{}", place.log());
     let kept = place.kept_folder("0.2.0-0");
     assert!(files_of(&kept, &kept) == before.data);
@@ -354,43 +349,56 @@ fn the_old_app_is_kept_too_when_its_data_cant_be_put_back() {
 
 #[test]
 fn another_mozaic_that_takes_the_data_keeps_it_and_the_old_app_comes_back() {
-    let place = Place::ready("0.2.1");
+    let mut place = Place::ready("0.2.1");
     let _old = place.daemon();
     let before = before(&place);
-    place.new_daemon(&json!({ "afterMs": 1500, "adds": "never written" }));
+    place.new_daemon(&json!({ "adds": "never written" }));
     place.acts("checkout", &json!({ "mozaicd": { "adds": "theirs" } }));
-    let began = Instant::now();
+    place.interrupted("before spawned", libc::SIGSTOP);
     place.starts(&["apply", "--now"], "0.2.1");
-    until("the swap", || {
-        place.step().is_some_and(|step| step != "quitting")
-    });
-    let mut turned_away = 0;
-    let mut theirs = loop {
-        let mut theirs = started(place.checkout_daemon());
-        std::thread::sleep(Duration::from_millis(200));
-        match theirs.0.try_wait().unwrap() {
-            None => break theirs,
-            Some(status) => assert_eq!(status.code(), Some(75)),
-        }
-        turned_away += 1;
-        assert!(turned_away < 100);
-    };
+    let paused = place.paused();
+    let mut theirs = place.checkout_has_the_data();
+    let began = Instant::now();
+    paused.goes_on();
     let outcome = place.ended();
     assert!(began.elapsed() < place.world.limits.start / 2);
     assert_eq!(outcome["kind"], "rolled-back", "{}", place.log());
     assert_eq!(outcome["why"], ANOTHER);
     assert!(theirs.is_running());
     assert!(place.installed() == before.app);
-    for (name, bytes) in place.data() {
-        let mut expected = before.data[&name].clone();
-        match name.as_str() {
-            "content.sqlite-shm" => {}
-            "settings.toml" => expected.extend(b"# theirs\n"),
-            _ => expected.extend(b"theirs\n"),
-        }
-        assert!(bytes == expected, "{name}");
-    }
+    assert!(place.data() == with_line(&before.data, "theirs"));
     is_over(&place);
+}
+
+#[test]
+fn no_daemon_can_start_while_the_apps_are_exchanged() {
+    let mut place = Place::ready("0.2.1");
+    place.interrupted("swapping", libc::SIGSTOP);
+    place.starts(&["apply", "--now"], "0.2.1");
+    let paused = place.paused();
+    assert_eq!(ps(paused.pid, "pgid"), paused.pid.to_string());
+    place.checkout_is_turned_away();
+    assert_eq!(place.next(), "wait");
+    place
+        .update(&["apply", "--now"])
+        .refuses("Mozaic is already updating.", "updating");
+    paused.goes_on();
+    assert_eq!(place.ended()["kind"], "applied", "{}", place.log());
+    let daemons: Vec<i32> = place.processes().into_iter().map(|(pid, _)| pid).collect();
+    assert_eq!(daemons.len(), 1);
+    assert_eq!(ps(daemons[0], "pgid"), daemons[0].to_string());
+}
+
+#[test]
+fn a_new_daemon_that_hasnt_got_as_far_as_the_lock_is_stopped_too() {
+    let mut place = Place::ready("0.2.1");
+    let before = before(&place);
+    place.new_daemon(&json!({ "afterMs": 30_000 }));
+    place.world.limits.start = Duration::from_secs(3);
+    place.applies();
+    let why = "The new version didn't answer within 3 minutes.";
+    was_rolled_back(&place, &before, why);
+    assert_eq!(place.processes().len(), 1);
 }
 
 #[test]
@@ -460,7 +468,7 @@ fn a_run_is_refused_before_anything_changes() {
 #[test]
 fn a_helper_that_stops_before_it_says_anything_is_a_problem() {
     let mut place = Place::ready("0.2.1");
-    place.world.ends_at = Some("before quitting".to_owned());
+    place.interrupted("before quitting", libc::SIGKILL);
     let log = place.home().join("Library/Logs/Mozaic/update.log");
     let sentence = format!("The update helper stopped. Its log is {}.", log.display());
     place

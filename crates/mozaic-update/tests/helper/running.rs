@@ -6,7 +6,7 @@ use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
-use mozaic_update::PROGRAMS;
+use mozaic_update::{Interruption, PROGRAMS};
 use serde_json::{Value, json};
 
 use crate::common::{Place, app, clone, names_in, until};
@@ -86,8 +86,13 @@ impl Place {
     }
 
     pub fn window(&self) -> Running {
-        let window = self.program(&self.world.app, "Contents/MacOS/Mozaic");
-        started(window)
+        let window = started(self.program(&self.world.app, "Contents/MacOS/Mozaic"));
+        let pid = window.0.id().to_string();
+        let said = self.home().join("window");
+        until("the window", || {
+            fs::read_to_string(&said).is_ok_and(|said| said == pid)
+        });
+        window
     }
 
     pub fn daemon_of(&self, app: &Path) -> Running {
@@ -121,6 +126,66 @@ impl Place {
         self.program(&checkout, daemon)
     }
 
+    pub fn processes(&self) -> Vec<(i32, PathBuf)> {
+        let homes = [self.home().to_owned(), self.home().canonicalize().unwrap()];
+        let listed = Command::new("/bin/ps")
+            .args(["-xww", "-o", "pid=,comm="])
+            .output()
+            .unwrap();
+        String::from_utf8_lossy(&listed.stdout)
+            .lines()
+            .filter_map(|line| line.trim_start().split_once(' '))
+            .map(|(pid, program)| (pid.parse().unwrap(), PathBuf::from(program.trim())))
+            .filter(|(_, program)| homes.iter().any(|home| program.starts_with(home)))
+            .collect()
+    }
+
+    pub fn signal(&self, pid: i32, signal: i32) {
+        assert!(pid > 1);
+        unsafe { libc::kill(pid, signal) };
+    }
+
+    pub fn interrupted(&mut self, at: &str, signal: i32) {
+        self.world.interrupted = Some(Interruption {
+            at: at.to_owned(),
+            signal,
+        });
+    }
+
+    #[track_caller]
+    pub fn is_cut_off(&self) {
+        until("the run's end", || self.is_free("update.lock"));
+    }
+
+    pub fn paused(&self) -> Paused<'_> {
+        let helpers = self.versions().join("helper").canonicalize().unwrap();
+        let mut pid = 0;
+        until("the pause", || {
+            let running = self.processes();
+            let helper = running.iter().find(|(_, program)| {
+                program
+                    .canonicalize()
+                    .is_ok_and(|program| program.starts_with(&helpers))
+            });
+            pid = helper.map_or(0, |(pid, _)| *pid);
+            pid != 0 && ps(pid, "stat").starts_with('T')
+        });
+        Paused { place: self, pid }
+    }
+
+    pub fn checkout_is_turned_away(&self) {
+        let code = self.checkout_daemon().status().unwrap().code();
+        assert_eq!(code, Some(75));
+    }
+
+    pub fn checkout_has_the_data(&self) -> Running {
+        let theirs = started(self.checkout_daemon());
+        until("the checkout's answer", || {
+            self.daemon_says().as_deref() == Some("checkout")
+        });
+        theirs
+    }
+
     pub fn daemon_says(&self) -> Option<String> {
         let mut daemon = UnixStream::connect(self.world.folders.data.join("mozaicd.sock")).ok()?;
         daemon.write_all(b"GET / HTTP/1.1\r\n\r\n").ok()?;
@@ -148,8 +213,9 @@ impl Place {
         assert_eq!(said.code, Some(0));
     }
 
+    #[track_caller]
     pub fn ended(&self) -> Value {
-        until("the run's end", || self.is_free("update.lock"));
+        self.is_cut_off();
         self.file("outcome.json")
     }
 
@@ -162,6 +228,13 @@ impl Place {
         let update = fs::read(self.versions().join("update.json")).ok()?;
         let update: Value = serde_json::from_slice(&update).ok()?;
         Some(update["step"].as_str()?.to_owned())
+    }
+
+    pub fn daemons_started(&self, version: &str) -> usize {
+        fs::read_to_string(self.home().join("Library/Logs/Mozaic/mozaicd.log"))
+            .unwrap_or_default()
+            .matches(&format!("mozaicd {version} has "))
+            .count()
     }
 
     pub fn kept(&self) -> Vec<String> {
@@ -185,6 +258,25 @@ impl Place {
         assert_eq!(said.code, Some(0));
         said.json["do"].as_str().unwrap().to_owned()
     }
+}
+
+pub struct Paused<'a> {
+    place: &'a Place,
+    pub pid: i32,
+}
+
+impl Paused<'_> {
+    pub fn goes_on(self) {
+        self.place.signal(self.pid, libc::SIGCONT);
+    }
+}
+
+pub fn ps(pid: i32, what: &str) -> String {
+    let found = Command::new("/bin/ps")
+        .args(["-o", &format!("{what}="), "-p", &pid.to_string()])
+        .output()
+        .unwrap();
+    String::from_utf8(found.stdout).unwrap().trim().to_owned()
 }
 
 pub fn started(mut command: Command) -> Running {
@@ -216,4 +308,24 @@ pub fn files_in(folder: &Path) -> Files {
         }
     }
     files
+}
+
+pub fn with_line(data: &Files, line: &str) -> Files {
+    let mut data = data.clone();
+    for (name, bytes) in &mut data {
+        match name.as_str() {
+            "content.sqlite-shm" => {}
+            "settings.toml" => bytes.extend(format!("# {line}\n").bytes()),
+            _ => bytes.extend(format!("{line}\n").bytes()),
+        }
+    }
+    data
+}
+
+pub fn flagged(file: &Path, flag: &str) {
+    let done = Command::new("/usr/bin/chflags")
+        .arg(flag)
+        .arg(file)
+        .status();
+    assert!(done.unwrap().success());
 }

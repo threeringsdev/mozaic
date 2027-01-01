@@ -156,20 +156,37 @@ pub fn finish(
     why: Option<String>,
     kept: Option<String>,
 ) -> anyhow::Result<()> {
+    let versions = Some((&update.from, &update.to));
+    tell(world, update.run, versions, kind, why, kept)?;
+    world.reaches("told");
+    state::remove(&update_file(world))
+}
+
+pub fn tell(
+    world: &World,
+    run: Run,
+    versions: Option<(&Version, &Version)>,
+    kind: Ending,
+    why: Option<String>,
+    kept: Option<String>,
+) -> anyhow::Result<()> {
     let at = world.now();
     let outcome = Outcome {
         id: format!("{at}-{}", std::process::id()),
-        run: update.run,
+        run,
         kind,
-        from: Some(update.from.clone()),
-        to: Some(update.to.clone()),
+        from: versions.map(|(from, _)| from.clone()),
+        to: versions.map(|(_, to)| to.clone()),
         why,
         kept,
         at,
     };
-    state::write(&outcome_file(world), outcome)?;
-    world.reaches("told");
-    state::remove(&update_file(world))
+    state::write(&outcome_file(world), outcome)
+}
+
+pub fn set_update_aside(world: &World) -> anyhow::Result<()> {
+    let aside = versions(world).join("update.unreadable.json");
+    fs::rename(update_file(world), aside).context("setting update.json aside")
 }
 
 pub fn undo(world: &World) -> PathBuf {
@@ -189,6 +206,10 @@ pub fn start_undo(world: &World) -> anyhow::Result<PathBuf> {
 
 pub fn has_undo(world: &World) -> bool {
     undo(world).exists()
+}
+
+pub fn undo_is_empty(world: &World) -> bool {
+    fs::read_dir(undo(world)).map_or(true, |mut undo| undo.next().is_none())
 }
 
 pub fn remove_undo(world: &World) -> anyhow::Result<()> {

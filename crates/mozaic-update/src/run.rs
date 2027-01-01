@@ -6,7 +6,7 @@ use anyhow::Context;
 use crate::daemon;
 use crate::environment::{self, with_own_environment};
 use crate::problem::Problem;
-use crate::processes::{self, LOOKS_AGAIN, are_gone, end};
+use crate::processes::{self, are_gone, end};
 use crate::runs::{self, Ending, Maker, Run, Step, Update};
 use crate::starting::{Event, Goal, start_and_wait};
 use crate::state::{self, staged_app};
@@ -20,30 +20,30 @@ pub struct Running {
     pub daemon_lock: Option<File>,
 }
 
-pub fn begin(world: &World, helper: String, when_quiet: bool) -> anyhow::Result<Running> {
-    let passed = checks::check(world, when_quiet)?;
-    let mut running = Running {
-        world: world.clone(),
-        update: Update {
-            run: Run::Apply,
-            helper,
-            app: world.app.clone(),
-            from: passed.from,
-            to: passed.to,
-            step: Step::Quitting,
-            reopen: passed.has_window,
-            only_turned_away: true,
-            daemon: None,
-            why: None,
-            leaves_data: false,
-        },
-        daemon_lock: None,
-    };
-    running.write(Step::Quitting)?;
-    Ok(running)
-}
-
 impl Running {
+    pub fn begin(world: &World, helper: String, when_quiet: bool) -> anyhow::Result<Self> {
+        let passed = checks::check(world, when_quiet)?;
+        let mut running = Running {
+            world: world.clone(),
+            update: Update {
+                run: Run::Apply,
+                helper,
+                app: world.app.clone(),
+                from: passed.from,
+                to: passed.to,
+                step: Step::Quitting,
+                reopen: passed.has_window,
+                only_turned_away: true,
+                daemon: None,
+                why: None,
+                leaves_data: false,
+            },
+            daemon_lock: None,
+        };
+        running.write(Step::Quitting)?;
+        Ok(running)
+    }
+
     pub fn install(mut self) {
         let mut stopped_daemon = false;
         let ended = match self.up_to_the_exchange(&mut stopped_daemon) {
@@ -127,7 +127,7 @@ impl Running {
             if Instant::now() >= deadline {
                 return Err(didnt_stop().into());
             }
-            std::thread::sleep(LOOKS_AGAIN);
+            std::thread::sleep(self.world.limits.looks);
         }
     }
 
@@ -191,7 +191,11 @@ impl Running {
                 Event::Started(daemon) => self.update.daemon = daemon,
                 Event::TurnedAway => self.update.only_turned_away = until_now,
             }
-            self.save()
+            self.save()?;
+            if self.update.daemon.is_some() {
+                self.world.reaches("recorded");
+            }
+            Ok(())
         });
         let works = answers
             .and_then(|()| self.write(Step::Answered))
@@ -214,7 +218,7 @@ impl Running {
                 self.world.log(&format!("mozaic health says: {said}"));
                 return Err(Problem::other("The new version couldn't write its data.").into());
             }
-            std::thread::sleep(LOOKS_AGAIN);
+            std::thread::sleep(self.world.limits.looks);
         }
     }
 

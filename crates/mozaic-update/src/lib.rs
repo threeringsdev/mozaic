@@ -12,6 +12,7 @@ mod problem;
 mod processes;
 mod quiet;
 mod releases;
+mod resume;
 mod rollback;
 mod run;
 mod runs;
@@ -23,4 +24,4 @@ mod tools;
 mod world;
 
 pub use commands::run;
-pub use world::{Folders, Limits, PROGRAMS, World};
+pub use world::{Folders, Interruption, Limits, PROGRAMS, World};
