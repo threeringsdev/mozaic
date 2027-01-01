@@ -1,9 +1,9 @@
-Apple's notary service needs an App Store Connect API key. It must be a **team key**; an individual key doesn't work with the notary service.
+Apple's notary service needs an App Store Connect API key. Make a **team key**: the release workflow passes an issuer ID, which only team keys have.
 
 1. Sign in to [App Store Connect](https://appstoreconnect.apple.com/access/integrations/api) with the Apple account that owns the certificate.
 2. Go to **Users and Access**, then **Integrations**, then **App Store Connect API**, and choose **Team Keys**.
 3. If you see **Request Access**, choose it and accept. Only the account holder can, and it is needed once.
-4. Choose **Generate API Key** (or **+**). Name it `Mozaic notarization` and give it the access **Developer**, which is enough to notarize.
+4. Choose **Generate API Key** (or **+**). Name it `Mozaic notarization` and give it the access **Developer**. The check below tells you whether that is enough; if Apple refuses it, make the key again with **App Manager**.
 5. Note the **Issuer ID** above the list, and the **Key ID** in the new key's row.
 6. Choose **Download** in that row. Apple lets you download it only once. You get `AuthKey_<Key ID>.p8`.
 
