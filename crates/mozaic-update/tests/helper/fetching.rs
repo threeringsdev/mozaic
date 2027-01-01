@@ -1,7 +1,9 @@
 use std::fs;
+use std::path::Path;
 use std::process::Command;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+use mozaic_update::PROGRAMS;
 use serde_json::{Value, json};
 
 use crate::common::{
@@ -12,6 +14,7 @@ use crate::common::{
 const MISMATCH: &str = "The download didn't match, so it was thrown away.";
 const UNSIGNED: &str = "The update isn't signed by Mozaic's developer, so it wasn't installed.";
 const UNFINISHED: &str = "The download didn't finish.";
+const NO_ANSWER: &str = "Mozaic couldn't get an answer from GitHub.";
 
 fn changed(version: &str, from: &[u8], to: &[u8]) -> Vec<u8> {
     assert_eq!(from.len(), to.len());
@@ -27,11 +30,11 @@ fn changed(version: &str, from: &[u8], to: &[u8]) -> Vec<u8> {
     bytes
 }
 
-fn zip_of_an_app_signed_as(place: &Place, identifier: &str) -> Vec<u8> {
-    let other = place.home().join("other/Mozaic.app");
+fn zip_of_a_changed_app(place: &Place, name: &str, change: impl FnOnce(&Path)) -> Vec<u8> {
+    let other = place.home().join(name).join("Mozaic.app");
     clone(&app("0.2.1"), &other);
-    sign(&other, identifier);
-    let file = place.home().join("other.zip");
+    change(&other);
+    let file = place.home().join(format!("{name}.zip"));
     zip(&other, &file);
     fs::read(file).unwrap()
 }
@@ -69,7 +72,7 @@ fn a_zip_with_the_attributes_a_mac_keeps_beside_files_is_unpacked_with_them() {
     let mozaic = place
         .versions()
         .join("staged/Mozaic.app")
-        .join(mozaic_update::PROGRAMS)
+        .join(PROGRAMS)
         .join("mozaic");
     let note = Command::new("/usr/bin/xattr")
         .args(["-p", "test.mozaic.note"])
@@ -255,10 +258,26 @@ fn a_bad_download_is_tried_again_once_the_release_has_other_bytes() {
 }
 
 #[test]
-fn an_app_that_isnt_ours_or_isnt_the_version_it_says_is_never_staged() {
+fn an_app_that_fails_a_check_is_never_staged() {
     let place = Place::with("0.2.0");
-    place.release_as("0.2.1", zip_of_an_app_signed_as(&place, "someone.else"));
+    let foreign = zip_of_a_changed_app(&place, "foreign", |app| sign(app, "someone.else"));
+    place.release_as("0.2.1", foreign);
     place.fetch().refuses(UNSIGNED, "other");
+    let broken = zip_of_a_changed_app(&place, "broken", |app| {
+        fs::write(app.join(PROGRAMS).join("mozaic"), "changed").unwrap();
+    });
+    place.release_as("0.2.1", broken);
+    place.fetch().refuses(UNSIGNED, "other");
+    let too_new = zip_of_a_changed_app(&place, "too-new", |app| {
+        let file = app.join("Contents/Info.plist");
+        let info = fs::read_to_string(&file).unwrap();
+        fs::write(file, info.replace(">13.0<", ">99.0<")).unwrap();
+        sign(app, "test.mozaic");
+    });
+    place.release_as("0.2.1", too_new);
+    place
+        .fetch()
+        .refuses("Mozaic 0.2.1 needs macOS 99 or newer.", "other");
     place.release_as("0.2.1", fs::read(zipped("0.2.2")).unwrap());
     place.fetch().refuses(MISMATCH, "other");
     place.release_as("0.2.1", fs::read(zipped("0.2.0")).unwrap());
@@ -312,6 +331,37 @@ fn a_download_that_was_cut_continues_where_it_stopped() {
 }
 
 #[test]
+fn a_look_and_a_cut_download_follow_the_redirects_github_answers_with() {
+    let place = Place::with("0.2.0");
+    place.release("0.2.1");
+    let zip = fs::read(zipped("0.2.1")).unwrap();
+    let manifest = manifest("0.2.1", &zip).to_string().into_bytes();
+    place.server.serve("/files/manifest", manifest);
+    place.server.serve("/files/zip", zip);
+    place.server.redirect(LATEST, "/files/manifest");
+    place.server.redirect(&zip_path("0.2.1"), "/files/zip");
+    place.server.cut_next("/files/zip", 1000);
+    place.fetch().refuses(UNFINISHED, "other");
+    place.fetch().is(Some("0.2.1"), Some("0.2.1"));
+    assert_eq!(place.server.starts_asked_for("/files/zip"), [0, 1000]);
+}
+
+#[test]
+fn a_cut_download_a_server_wont_continue_starts_again_at_the_next_look() {
+    let place = Place::with("0.2.0");
+    place.release("0.2.1");
+    place.server.always_send_whole(&zip_path("0.2.1"));
+    place.server.cut_next(&zip_path("0.2.1"), 1000);
+    place.fetch().refuses(UNFINISHED, "other");
+    place.fetch().refuses(UNFINISHED, "other");
+    place.fetch().is(Some("0.2.1"), Some("0.2.1"));
+    assert_eq!(
+        place.server.starts_asked_for(&zip_path("0.2.1")),
+        [0, 1000, 0]
+    );
+}
+
+#[test]
 fn a_download_that_stalls_is_given_up_and_continues_at_the_next_look() {
     let mut place = Place::with("0.2.0");
     place.world.limits.stall = Duration::from_secs(1);
@@ -352,11 +402,29 @@ fn a_part_of_an_older_release_is_deleted() {
 fn a_server_that_cant_be_reached_is_a_problem_that_isnt_recorded() {
     let mut place = Place::with("0.2.0");
     place.world.repository = "http://127.0.0.1:1".to_owned();
-    place
-        .fetch()
-        .refuses("Mozaic couldn't get an answer from GitHub.", "other");
+    place.fetch().refuses(NO_ANSWER, "other");
     assert!(place.log().contains("127.0.0.1"));
     assert!(!place.versions().join("skipped.json").exists());
+}
+
+#[test]
+fn a_look_that_gets_no_answer_in_time_is_given_up() {
+    let mut place = Place::with("0.2.0");
+    place.world.limits.look = Duration::from_millis(200);
+    place.release("0.2.1");
+    let _never = place.server.hold_next(LATEST, 0);
+    let began = Instant::now();
+    place.fetch().refuses(NO_ANSWER, "other");
+    assert!(began.elapsed() < Duration::from_secs(10));
+}
+
+#[test]
+fn a_server_is_only_asked_over_the_protocol_the_helper_allows() {
+    let mut place = Place::with("0.2.0");
+    place.world.protocols = "=https".to_owned();
+    place.release("0.2.1");
+    place.fetch().refuses(NO_ANSWER, "other");
+    assert!(place.server.starts_asked_for(LATEST).is_empty());
 }
 
 #[test]

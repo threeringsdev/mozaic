@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -13,6 +13,8 @@ enum Interruption {
 struct Served {
     bodies: HashMap<String, Arc<Vec<u8>>>,
     interruptions: HashMap<String, (usize, Interruption)>,
+    moved: HashMap<String, String>,
+    always_whole: HashSet<String>,
     asked: Vec<(String, usize)>,
 }
 
@@ -40,6 +42,16 @@ impl Server {
         locked(&self.served)
             .bodies
             .insert(path.to_owned(), Arc::new(body));
+    }
+
+    pub fn redirect(&self, path: &str, to: &str) {
+        locked(&self.served)
+            .moved
+            .insert(path.to_owned(), format!("{}{to}", self.url));
+    }
+
+    pub fn always_send_whole(&self, path: &str) {
+        locked(&self.served).always_whole.insert(path.to_owned());
     }
 
     pub fn cut_next(&self, path: &str, after: usize) {
@@ -74,14 +86,22 @@ fn locked(served: &Mutex<Served>) -> MutexGuard<'_, Served> {
 
 fn answer(mut client: TcpStream, served: &Mutex<Served>) -> std::io::Result<()> {
     let (path, start) = asked_for(&client)?;
-    let (body, interruption) = {
+    let (moved, start, body, interruption) = {
         let mut served = locked(served);
         served.asked.push((path.clone(), start.unwrap_or(0)));
         (
+            served.moved.get(&path).cloned(),
+            start.filter(|_| !served.always_whole.contains(&path)),
             served.bodies.get(&path).cloned(),
             served.interruptions.remove(&path),
         )
     };
+    if let Some(to) = moved {
+        return write!(
+            client,
+            "HTTP/1.1 302 Found\r\nlocation: {to}\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
+        );
+    }
     let Some(body) = body else {
         return client.write_all(
             b"HTTP/1.1 404 Not Found\r\ncontent-length: 9\r\nconnection: close\r\n\r\nNot Found",

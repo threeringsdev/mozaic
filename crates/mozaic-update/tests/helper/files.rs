@@ -109,6 +109,7 @@ fn a_list_of_skipped_versions_that_cant_be_read_starts_again_empty() {
 #[test]
 fn only_you_can_open_the_folder() {
     let place = Place::with("0.2.0");
+    place.write("made-by-another-program", "");
     place.release("0.2.1");
     place.fetch();
     let mode = place.versions().metadata().unwrap().permissions().mode();
