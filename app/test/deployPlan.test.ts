@@ -473,6 +473,7 @@ describe("when a merge means rebuilding your own extensions", () => {
     expect(touchesSharedTypes(["crates/mozaicd/src/core.rs"])).toBe(false)
     expect(touchesSharedTypes(["crates/mozaic-host/src/lib.rs"])).toBe(false)
     expect(touchesSharedTypes(["crates/mozaic-test/src/lib.rs"])).toBe(false)
+    expect(touchesSharedTypes(["crates/mozaic-update/src/fetching.rs"])).toBe(false)
     expect(touchesSharedTypes(["extensions/agent/src/lib.rs"])).toBe(false)
     expect(touchesSharedTypes(["extensions/agent/mozaic.toml"])).toBe(false)
     expect(touchesSharedTypes(["app/src/renderer/hosts.ts"])).toBe(false)

@@ -2335,6 +2335,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "mozaic-update"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "libc",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+]
+
+[[package]]
 name = "mozaic-vt"
 version = "0.1.0"
 dependencies = [
