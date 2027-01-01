@@ -1,1 +1,1 @@
-{"format":"workbook.relic-part-fields","version":1,"fields":{"title":"7. Extensions says when an update is out"}}
+{"format":"workbook.relic-part-fields","version":1,"fields":{"needs":["6. mozaic ext outdated"],"title":"7. Extensions says when an update is out"}}
