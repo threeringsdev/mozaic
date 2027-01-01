@@ -10,11 +10,13 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::problem::Problem;
+use crate::runs;
 use crate::world::World;
 
 pub const APP: &str = "Mozaic.app";
 
 const FORMAT: u64 = 1;
+const UPDATE_LOCK: &str = "update.lock";
 const ONLY_YOURS: u32 = 0o700;
 const TRIES_AGAIN: Duration = Duration::from_millis(20);
 
@@ -25,10 +27,19 @@ struct Saved<T> {
     content: T,
 }
 
-enum Found<T> {
+pub enum Found<T> {
     Nothing,
     Unreadable,
     Read(T),
+}
+
+impl<T> Found<T> {
+    pub fn readable(self) -> Option<T> {
+        match self {
+            Found::Read(content) => Some(content),
+            Found::Nothing | Found::Unreadable => None,
+        }
+    }
 }
 
 #[derive(Deserialize, Serialize)]
@@ -91,11 +102,16 @@ pub fn lock_download(world: &World) -> anyhow::Result<File> {
 }
 
 pub fn lock_between_runs(world: &World) -> anyhow::Result<File> {
-    let lock = lock(world, "update.lock", world.limits.lock)?;
-    if versions(world).join("update.json").exists() {
+    let lock = lock(world, UPDATE_LOCK, world.limits.lock)?;
+    if runs::update_file(world).exists() {
         return Err(Problem::updating().into());
     }
     Ok(lock)
+}
+
+pub fn is_updating(world: &World) -> bool {
+    File::open(versions(world).join(UPDATE_LOCK))
+        .is_ok_and(|lock| matches!(lock.try_lock_shared(), Err(TryLockError::WouldBlock)))
 }
 
 fn lock(world: &World, name: &str, limit: Duration) -> anyhow::Result<File> {
@@ -184,7 +200,7 @@ pub fn start_skips_again(world: &World) -> anyhow::Result<()> {
     write(&skipped_file(world), Skipped::default())
 }
 
-fn read<T: DeserializeOwned>(world: &World, path: &Path) -> Found<T> {
+pub fn read<T: DeserializeOwned>(world: &World, path: &Path) -> Found<T> {
     let said = match fs::read(path) {
         Err(error) if error.kind() == ErrorKind::NotFound => return Found::Nothing,
         Err(error) => error.to_string(),

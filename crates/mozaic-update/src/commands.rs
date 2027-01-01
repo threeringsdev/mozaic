@@ -5,18 +5,20 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::fetching::fetch;
+use crate::next::next;
 use crate::problem::Problem;
 use crate::releases::Channel;
 use crate::state;
 use crate::status::status;
 use crate::world::{Folders, World};
 
-const USAGE: &str = "usage: mozaic-update fetch [--channel stable|prerelease] [--retry] | mozaic-update discard | mozaic-update status, each with [--data <folder>] [--config <folder>] [--cache <folder>]";
+const USAGE: &str = "usage: mozaic-update fetch [--channel stable|prerelease] [--retry] | mozaic-update discard | mozaic-update next | mozaic-update status, each with [--data <folder>] [--config <folder>] [--cache <folder>]";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Command {
     Fetch { channel: Channel, retry: bool },
     Discard,
+    Next,
     Status,
 }
 
@@ -74,6 +76,7 @@ fn answer(world: &World, command: &Command) -> anyhow::Result<Value> {
             state::unstage(world)?;
             Ok(json!({}))
         }
+        Command::Next => printed(next(world)?),
         Command::Status => printed(status(world)?),
     }
 }
@@ -89,6 +92,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Option<(Command, Named)> {
             retry: false,
         },
         "discard" => Command::Discard,
+        "next" => Command::Next,
         "status" => Command::Status,
         _ => return None,
     };
