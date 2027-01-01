@@ -1,0 +1,19 @@
+Branch `pack-an-extension`, from `version-ranges-in-wit`, with `records-accept-unknown-fields` merged in.
+
+Needs: Records that accept fields they don't know; Version ranges while reading WIT
+
+**Tests first**
+
+- A new `package.rs` under `src/bin/mozaic/`: one bad archive for each rule from 1 to 10, each a good release with one thing changed, and each form of GitHub address.
+- A new `pack.rs` there: the function that takes a built folder, with and without `wit/history`, run twice for the same bytes. A wasm file that holds the home path stops it.
+- `build.rs`: the flags for a crate and a panel, read from the `Command`. `panel.rs`: packing opens nothing.
+- `tests/daemon/your_extensions.rs`, beside the theme template test and not `#[ignore]`: make a theme, set `origin` to a GitHub address, and pack it, which compiles nothing. This branch doesn't have `mozaic_command`, and `new_extension` uses the shared data folder, so set the folders yourself.
+
+**Code**
+
+- `package.rs` has the format and `verify`; `pack.rs` the command. Add `tar` and `flate2` to the workspace, and write ustar headers: a GNU one for a long path fails rule 5.
+- Rule 10 reads the packages in `paths.builtins`, as the daemon does. `shipped_package` also counts the SDK's fixtures.
+- `Packing` goes through `built`, `built_panel`, `prebuilt_reactor` and `Cargo`. Give making the `Command` its own function. rustc uses the last prefix that matches, so home goes first. Cargo's folder is `CARGO_HOME`, or else `~/.cargo`. Remap each folder, and look for home afterwards, both as given and as `canonicalize` gives it, since builds use the second.
+- `USAGE` in `main.rs`, and `docs/extensions/store.md` on attaching a release.
+
+**Check:** `scripts/heavy cargo nextest run -p mozaicd`. By hand, with `apart` and cargo's folders as in the compatibility plan's story 4, make one extension from `sidebar-app` and one from `panel`, give each a GitHub `origin`, and pack it. Nothing is pushed. In each wasm file, `strings` finds neither `mz-home` nor your real home folder.

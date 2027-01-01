@@ -1,0 +1,16 @@
+Branch `app-adds-prebuilt`, stacked on story 5.
+
+Needs: Add a prebuilt extension; Tests and extension commands keep to their own Mozaic
+
+**Tests first**
+
+- devtools' `sharing.rs`, as pure functions: what follows from a prebuilt answer's exit code and last line, and `add`'s arguments for each route and for none.
+- Catalog's `page.rs`: a prebuilt review, its opening lines included, offers `Add it` and not `Build and review`. It passes as it is, since every review says `It can`, also without a reactor; it is there to keep it so.
+- `your_extensions.rs`, ignored: add a packed theme through devtools' requests, and find it in that daemon's data folder. Ask for the preview first, or `add` refuses. Leave `paths.bin` as `Paths::under` sets it: in a worktree `target/debug/mozaic` links to the one just built, and the built-ins and the shared WIT are beside the link but not beside the file.
+
+**Code**
+
+- `preview`, `build` and `add` in `sharing.rs`, with the routes in a map on `Builder` in `reactor.rs`.
+- The Add page's text in `add_page`.
+
+**Check:** `scripts/heavy scripts/build-wasm`, `scripts/heavy cargo nextest run -p devtools-extension -p catalog-extension --run-ignored all`, and the `daemon` tests. Then put both routes of the Add page, seen through `scripts/window`, in the pull request, light and dark.

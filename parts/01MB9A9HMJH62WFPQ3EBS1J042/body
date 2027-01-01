@@ -1,0 +1,13 @@
+Branch `fork-a-download`, stacked on story 5.
+
+Needs: Add a prebuilt extension
+
+**Tests first**
+
+- A new `fork.rs` under `src/bin/mozaic/`. `fork_in` takes the build, the question and the tool check as closures, as `link_in` does. Cover each refusal in the spec's steps 1 to 3, the three answers for something that isn't a download, both folder names, a failed build that keeps the fork, the branches and remote, and that `mozaic.added` is never set.
+- In those tests the record's `repo` is a local folder, since git reads the real home's settings. In `your_extensions.rs`, not `#[ignore]`, fork the theme with the real command, a temporary `HOME`, and `insteadOf` in its `.gitconfig`.
+- Catalog's `panels.rs`: a forked panel isn't found; any other still is.
+
+**Code:** `fork.rs`, a guide beside `customized.md`, `USAGE`, and `found` in catalog's `panels.rs`. `scaffold::seed` starts a repository and commits, so share only its guide writing.
+
+**Check:** `scripts/heavy scripts/build-wasm`, then `scripts/heavy cargo nextest run -p mozaicd -p catalog-extension` and the `daemon` tests. By hand with `apart`, and cargo's folders as in the compatibility plan's story 4, fork the release from story 5 while Mozaic runs. Its settings stay, and removing it brings the download back.

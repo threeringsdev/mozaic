@@ -1,0 +1,20 @@
+Branch `downloads-arent-your-code`, stacked on story 1.
+
+Needs: Downloads load from their own folder
+
+**Tests first**
+
+- `crates/mozaicd/src/installed.rs`: a record read back, with an unknown field, broken, and missing. `downloaded` for a download, one of yours, a link, and a folder that is gone.
+- `tools.rs`, `mcp/labels_tests.rs`, `pins_tests.rs`, and the tests in `reads.rs`: the cases under "Trust" in the spec's "Testing".
+- `mcp/script/engines_tests.rs` and a new test module in `mcp/confirmed.rs`: a download of `kim:git` beside your own `git`. The command and the notice's key have the full name.
+- devtools' `watched.rs`: `to_rebuild` leaves out a download.
+
+**Code**
+
+- `installed.rs`, exported from `lib.rs`: the record, `downloaded`, and the name to print for a folder and package.
+- `quiet_in` takes the tool's name. `labels::added`, `reads::held_back`, `reads::set`, `pins::pin` and `pins::pinned` ask `downloaded` first.
+- Check for a missing folder before git runs. In `pins::unconfirmed`, `Ok(None)` holds nothing back, so a missing folder, or a download without a readable record, must not reach that arm.
+- `told` in `confirmed.rs`, `wasm` in `engines.rs`, `kept_engines` in `share.rs`, and `reads::ask`.
+- devtools: `to_rebuild` and `was_added`, with its own one-line `downloaded`.
+
+**Check:** `scripts/heavy cargo nextest run -p mozaicd -p devtools-extension`, then the `daemon` tests.

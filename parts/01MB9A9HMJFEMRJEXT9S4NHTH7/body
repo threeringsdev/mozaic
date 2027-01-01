@@ -1,0 +1,20 @@
+Branch `downloads-load-from-their-folder`, from `ranges-against-running`.
+
+Needs: Version ranges against what is running
+
+**Tests first**
+
+- `crates/mozaicd/src/extensions.rs`, with the folder-writing helper `ranges-against-running` adds to its tests: the spec's "Testing" cases for this file, and an unreadable installed folder, beside which the rest loads.
+- `core_tests.rs`: one package gone and another changed in the same reload. The gone one stays in the list with its line.
+- `server.rs`: a pure function from the problems shown last time and now to the new ones, with one that comes back.
+- `crates/mozaic-witgen/tests/packages.rs`: `extension_wit_dirs_beside` leaves out a download whose package yours holds, and keeps it when your folder's package can't be read.
+
+**Code**
+
+- `paths.rs`: `installed()`. `core.rs`: pass it in `open` and `reload`, and drop the `bail!` about a package that is gone.
+- `extensions.rs`: the third root in `load`, `settle`, `keep_running` and Try again. `roots` fails on a folder it can't read, which would stop the daemon, so handle that here. `extension_wit_dirs_beside` must not fail on it either.
+- The daemon leaves out the `history` folders `extension_wit_dirs_beside` returns. Only builds see those today, and with them a stale pin would load.
+- `server.rs`: both `fingerprint` calls. `reload_extensions` keeps the last `Reloaded.problems` in its loop: `Core::problems` lacks what `apply` adds, which would then show on every reload. It starts empty, so the first reload shows what is still wrong, as today.
+- `crates/mozaic-witgen/src/lib.rs`: `extension_wit_dirs_beside`, beside `extension_wit_dirs`.
+
+**Check:** `scripts/heavy cargo nextest run -p mozaicd -p mozaic-witgen`, then the `daemon` tests. By hand with `apart`: copy `templates/theme` into `installed/me-dusk` in the temporary home's data folder. It loads, a copy in `extensions/` takes over, and deleting both gives one notice.

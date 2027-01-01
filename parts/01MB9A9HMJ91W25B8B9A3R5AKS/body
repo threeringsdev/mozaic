@@ -1,0 +1,18 @@
+Branch `cli-knows-downloads`, stacked on story 2, with `cli-follows-folder-choice` merged in.
+
+Needs: A download is never trusted as your own code; The command line follows a folder choice
+
+**Tests first**
+
+- `installed.rs`: `find` by full name, folder name and short name, yours winning a short name, and two downloads that share one.
+- `ext.rs`: a table with each refusing command and its sentence. `build::arguments`, `extension` in `main.rs` (which `mozaic test` uses), `bump` and `link` refuse a download's folder and write nothing. A folder of yours whose parent is named `installed` but holds no `.records` still builds.
+- `share.rs`, beside the `remove_in` tests: a download, a fork with its download under it, and both `--forget` refusals.
+- `scaffold.rs`: `list` with a download, alone, shadowed, and beside a folder of yours named `kim-git`. `storage.rs` and `cargo_workspace.rs`: the download's kinds, and the new variable.
+
+**Code**
+
+- `installed::find`. In `ext.rs`, one check before the match in `run` refuses the commands in the spec's row, so their own files don't change. `build`, `test`, `bump` and `link` take a folder, so each checks it, by the spec's test with `.records` and not `downloaded`.
+- `remove_in`, `tools`, `reads::run`, `unlink`, `installed_extensions` and `swept_kinds`. `installed_extensions` is keyed by folder name, so key a download by its full name.
+- `cargo_workspace.rs` writes `MOZAIC_INSTALLED`. `repo_build_script` in witgen reads it, with a `rerun-if-env-changed` line, and it and `bump::wit_dirs` both change from `extension_wit_dirs` to `extension_wit_dirs_beside`.
+
+**Check:** `scripts/heavy cargo nextest run -p mozaicd -p mozaic-witgen`, then the `daemon` tests.

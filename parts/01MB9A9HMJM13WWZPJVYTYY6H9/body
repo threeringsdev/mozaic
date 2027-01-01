@@ -1,0 +1,19 @@
+Branch `update-a-download`, stacked on story 5.
+
+Needs: Add a prebuilt extension
+
+**Tests first**
+
+- A new `swap.rs` under `src/bin/mozaic/`, with a hook that can stop after any step: the spec's "Swap" cases, with the exchange and with two renames.
+- `share.rs`: each sentence under "Updating and going back", a version that can't be read, edited files at the same version, the short name when you have a fork, and `--back` twice.
+- The story 5 tests go on: pack a second version, `update --from`, `--back`, and `remove`.
+
+**Code:** `update` in `share.rs` branches for a download; `swap.rs`, with `renamex_np` from `libc`; cleaning in `staging.rs` calls it.
+
+**Spec gap:** three stops need more than the spec's cleaning rule.
+
+- After step 1 the live files match the live record, but nothing was exchanged. If the live record equals `old.json`, only remove the staging folder.
+- Between the two renames there is no live folder. Keep the old one in the staging folder as `was/`, and have cleaning move it back before anything else, or the record would be removed for having no folder. When there is a live folder, `was/` is the old version that step 4 moves.
+- Inside step 4, the old version may be in `.previous` already, with `old.json` still in staging. Starting step 4 again would delete it. If staging holds neither `files/` nor `was/`, only move `old.json`.
+
+**Check:** `scripts/heavy cargo nextest run -p mozaicd`, then the `daemon` tests.

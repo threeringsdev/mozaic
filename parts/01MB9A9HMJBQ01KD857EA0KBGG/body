@@ -1,0 +1,22 @@
+Branch `add-prebuilt-extension`, stacked on story 3, with story 4 merged in.
+
+Needs: The command line knows downloads; Pack an extension for others to install; Built files are checked against this Mozaic
+
+**Tests first**
+
+- A new `staging.rs` under `src/bin/mozaic/`: the spec's "Locks" cases, a record with no folder, and the wait for `.lock` at a limit of zero.
+- A new `fetch.rs` there, with a script in place of curl: the tag, also when the repository moved, the size limit, and the spec's exit codes.
+- `extensions.rs`: `check_folder` with a good folder, a misfit, and one out of range. The real cache is untouched.
+- `share.rs`: `--expect` that doesn't match, each `result` of `--json`, and every refusal under "Adding" and "Errors and edge cases".
+- `your_extensions.rs`, not `#[ignore]`: story 4's test goes on to add what it packed, with an empty folder as its `PATH`. A second, ignored test does this while a daemon runs, and waits for the theme.
+
+**Spec gap:** the spec packs the built `echo` fixture here, but without a `Cargo.toml`, `data_only` refuses a package with facts. The theme takes its place, and `check_folder`'s test with `reactor.wat` covers compiling.
+
+**Code**
+
+- `check_folder` in `extensions.rs`, exported from `lib.rs`. It leaves out the WIT of the copy already installed. `package::verify` gains rule 11, so `ext pack` runs it too.
+- `fetch.rs` gets the status with `--write-out`, sent to stderr with `%{stderr}` because the file is on stdout: curl's exit code 22 doesn't tell 404 from 500. A 404 from either request means exit code 3. For the tag, follow redirects one at a time, at most five, until one holds `/releases/download/<tag>/`: the first redirect of a moved repository only names its new address. Decode the tag, which the redirect may escape.
+- `add` in `share.rs` branches on `--prebuilt`. For a download, `remove`, `tools` and `reads` now take `.lock`.
+- The three docs files the spec's story names.
+
+**Check:** `scripts/heavy cargo nextest run -p mozaicd`, then the `daemon` tests. By hand with `apart`, add one real GitHub release of what story 4 packed. Publishing it is the person's to do, so ask them for the repository.

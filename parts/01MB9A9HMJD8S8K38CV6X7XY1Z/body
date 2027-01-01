@@ -1,0 +1,10 @@
+The design is the spec of the same name, and it wins where the two disagree, except at each **Spec gap**. Work by the rules in "How to work from this plan" of "Separate development builds and the window's version check (plan)", including `apart` and its temporary home. What differs:
+
+- Every story goes upstream and updates `docs/reference.md`, and `USAGE` in `main.rs` when it adds a command or a flag. One issue covers the daemon changes in stories 1, 2, 3 and 5. Ask for its number before you start story 1.
+- Once the branches a story names are in upstream's `main`, cut from `upstream/main`.
+- Most tests need only a folder with a `mozaic.toml` and a WIT file. Where a component is needed, turn `fixtures/components/reactor.wat` into wasm with `wat`.
+- "The `daemon` tests" means `scripts/heavy scripts/build-wasm`, then `scripts/heavy cargo nextest run -p mozaicd --test daemon --run-ignored all`.
+- A test that runs git removes every `GIT_` variable. Homes, size and time limits, and the path of curl are arguments; never set the environment inside a test process.
+- A test that runs the real `mozaic` gives it folders of the test's own, never `built("customized")`, which outlives the run, so a second run would find the extension installed already. Set `HOME` to a temporary folder when it removes something, since that goes to `$HOME/.Trash`. If it isn't `#[ignore]`, point `MOZAIC_BUILTINS` at an empty folder, since nothing is built in that tier. Set `MOZAIC_SDK` and `MOZAIC_WIT` to the checkout's: in a worktree the binary isn't beside them.
+
+4 can be built beside 1 to 3, 6 beside 7, and 8 beside 9. Tag no release that has 5 without 6 to 9.

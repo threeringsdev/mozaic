@@ -1,0 +1,17 @@
+Branch `app-shows-downloads`, stacked on story 7, with `app-says-turned-off` merged in.
+
+Needs: Fork a download; The app says an extension is turned off; Tests and extension commands keep to their own Mozaic
+
+**Tests first**
+
+- Catalog's `page.rs`: each row of the spec's table, with a download named `kim-git` beside a folder of yours with that name. `reads.rs`: the switch sends the full name. `guide.rs`: the source and the guide text. `problems.rs`: the new ending and the two new problems, for a package whose name contains `wasm`.
+- devtools: which requests accept a colon; `ext fork`'s last line; `fix-load` for a download, from the daemon's line; the reads line after an update adds a read tool; a fork isn't offered for the store.
+
+**Code**
+
+- Catalog: `kind`, `badges`, `tags`, `rank`, `group`, `customizing`, `header`, `stopped_banner`, `unloaded_entry` and `unloaded_page` in `page.rs`; `switch` in `reads.rs`; `source_word` in `reactor.rs`. Inserting a group moves `FIRST_PLACE_RANK` and `is_own_group`.
+- `yours::of`, `reads::of`, `unloaded_page` and the `dedup_by` in `problems::read` match by folder name. For a download, compare the whole folder.
+- `customizing` sends a download to `customize` even with Core changes on checkout.
+- devtools: a second check beside `tools_for` for `customize`, `allow-reads` and `fix-stopped`; `Making::Fork` in `made`; `asked_to_fix`; `follow_folders_once`; `reads.rs`; and `was_added`, which also looks for `mozaic.forked`.
+
+**Check:** the commands of story 8. Then `scripts/window` with a download in the profile's data folder. Put the list, its page, one stopped, one that didn't load, and the fork question in the pull request, light and dark, with the visible choices.
