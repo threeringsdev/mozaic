@@ -1,1 +1,1 @@
-{"format":"workbook.relic-part-fields","version":1,"fields":{"title":"4. The update helper installs a version, or puts the old one back"}}
+{"format":"workbook.relic-part-fields","version":1,"fields":{"needs":["3. The update helper finds and stages a version"],"title":"4. The update helper installs a version, or puts the old one back"}}
