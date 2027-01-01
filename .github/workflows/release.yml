@@ -1,0 +1,215 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+    branches: ["release-try/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  build:
+    name: Build
+    runs-on: ${{ vars.MACOS_RUNNER || 'macos-15' }}
+    timeout-minutes: 90
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      prerelease: ${{ steps.release.outputs.prerelease }}
+      sha256: ${{ steps.pack.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.0
+          no-cache: true
+      - name: Read the version from the tag, or make one up for a try
+        id: release
+        env:
+          TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          bun scripts/release.ts version "$GITHUB_RUN_NUMBER" "$TAG" >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+      - name: Install the toolchain from rust-toolchain.toml
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
+        with:
+          tool: wasm-tools
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: node node_modules/electron/install.js
+      - name: Build what goes into the app
+        env:
+          MOZAIC_VERSION: ${{ steps.release.outputs.version }}
+        run: scripts/package build
+      - name: Pack it, since an artifact loses which files are programs
+        id: pack
+        run: |
+          tar -cf built.tar target/sdk app/dist target/mozaic.icns
+          sha256=$(shasum -a 256 built.tar | cut -d ' ' -f 1)
+          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: built
+          path: built.tar
+          if-no-files-found: error
+      - name: Free disk space
+        if: always()
+        run: df -h .
+
+  sign:
+    name: Sign and notarize
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: macos-15
+    timeout-minutes: 60
+    environment: release
+    env:
+      MOZAIC_VERSION: ${{ needs.build.outputs.version }}
+      APP: target/release-app/mac-arm64/Mozaic.app
+      DMG: target/release-app/Mozaic-${{ needs.build.outputs.version }}-arm64.dmg
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.0
+          no-cache: true
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: node node_modules/electron/install.js
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: built
+      - name: Check and unpack what was built
+        env:
+          SHA256: ${{ needs.build.outputs.sha256 }}
+        run: |
+          echo "$SHA256  built.tar" | shasum -a 256 --check
+          tar -xf built.tar
+          rm built.tar
+      - name: Make the app and its DMG, signed, with the app notarized
+        env:
+          CSC_LINK: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          CSC_KEY_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY: ${{ runner.temp }}/notary.p8
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          trap 'rm -f "$APPLE_API_KEY"' EXIT
+          (umask 077; printf '%s\n' "$APPLE_API_KEY_P8" > "$APPLE_API_KEY")
+          bun scripts/release.ts bundle-args sign "$GITHUB_RUN_NUMBER" > "$RUNNER_TEMP/arguments"
+          xargs scripts/package bundle < "$RUNNER_TEMP/arguments"
+      - name: Notarize the DMG
+        env:
+          APPLE_API_KEY: ${{ runner.temp }}/notary.p8
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          trap 'rm -f "$APPLE_API_KEY"' EXIT
+          (umask 077; printf '%s\n' "$APPLE_API_KEY_P8" > "$APPLE_API_KEY")
+          xcrun notarytool submit "$DMG" --key "$APPLE_API_KEY" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER" --wait
+          xcrun stapler staple "$DMG"
+      - run: bun scripts/release.ts verify "$APP" "$DMG"
+      - run: bun scripts/release.ts smoke "$APP"
+      - name: Gather the release's files
+        run: |
+          mkdir release
+          cp "$DMG" release/
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "release/Mozaic-$MOZAIC_VERSION-arm64.zip"
+          bun scripts/release.ts manifest "$APP" release
+          cat release/manifest.json release/SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: release
+          if-no-files-found: error
+
+  publish:
+    name: Draft the release
+    needs: [build, sign]
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.0
+          no-cache: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      - run: sha256sum --check --strict SHA256SUMS
+        working-directory: release
+      - name: Make a draft, which a person publishes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          PRERELEASE: ${{ needs.build.outputs.prerelease }}
+        run: |
+          notes=$(bun scripts/release.ts notes "$VERSION")
+          gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+            --prerelease="$PRERELEASE" --title "Mozaic $VERSION" --generate-notes --notes "$notes"
+
+  try:
+    name: Try without a certificate
+    needs: build
+    if: github.event_name != 'push' || github.ref_type != 'tag'
+    runs-on: ${{ vars.MACOS_RUNNER || 'macos-15' }}
+    timeout-minutes: 60
+    env:
+      MOZAIC_VERSION: ${{ needs.build.outputs.version }}
+      APP: target/release-app/mac-arm64/Mozaic.app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.0
+          no-cache: true
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: node node_modules/electron/install.js
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: built
+      - name: Check and unpack what was built
+        env:
+          SHA256: ${{ needs.build.outputs.sha256 }}
+        run: |
+          echo "$SHA256  built.tar" | shasum -a 256 --check
+          tar -xf built.tar
+          rm built.tar
+      - name: Make the app and its DMG
+        run: |
+          bun scripts/release.ts bundle-args try "$GITHUB_RUN_NUMBER" > "$RUNNER_TEMP/arguments"
+          xargs scripts/package bundle < "$RUNNER_TEMP/arguments"
+      - name: Sign again with the hardened runtime a release has
+        run: |
+          sign() { codesign --force --sign - --options runtime --entitlements app/packaging/entitlements.mac.plist "$@"; }
+          sign "$APP"/Contents/Resources/sdk/target/release/*
+          sign "$APP"
+          codesign --verify --deep --strict "$APP"
+      - run: bun scripts/release.ts smoke "$APP"
+      - name: Free disk space
+        if: always()
+        run: df -h .
