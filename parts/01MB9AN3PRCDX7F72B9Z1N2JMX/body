@@ -1,0 +1,12 @@
+Branch `source-installs-expect`, stacked on story 3, with `add-prebuilt-extension` merged in.
+
+Needs: A source update that fails leaves the version you have; Add a prebuilt extension
+
+**Tests first,** in `share.rs`: a wrong `--expect`, refused before any build, and a right one, which records no pin; each `result` and its exit code; a new version whose `reactor.wasm` is `(component)`, which doesn't load and leaves the old one untouched; a version you have whose `[uses]` doesn't parse; and `--json` at a terminal, which asks nothing. Make whether someone can answer an argument, in place of calling `prompt::answerable` inside, so no test needs a terminal.
+
+**Code**
+
+- `add` and `update` in `share.rs`. `--json` must silence every question: `agreed`, the code diff in `code_changes`, `confirm_tools`, and `reads::ask`.
+- `check_folder` before the review of a source update, and `docs/threat-model.md`.
+
+**Check:** the command line tests.

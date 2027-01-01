@@ -1,0 +1,18 @@
+Branch `extensions-say-updates`, stacked on story 6, with `app-shows-downloads` merged in, which brings `cli-follows-folder-choice`.
+
+Needs: mozaic ext outdated; The command line follows a folder choice; The app shows downloads and forks them
+
+**Tests first**
+
+- A new `updating.rs` in devtools, pure, with the time passed in: when a check is due, that the setting stops every automatic request and never yours, and the merging cases in the spec's "Testing".
+- Catalog's `page.rs`: each row of the spec's tables, the banners' order, and where an entry is drawn, with a fork that didn't load over a download that did.
+- `your_extensions.rs`, ignored: `check-updates`, asked through devtools, notes a download that only that daemon's data folder holds.
+
+**Code**
+
+- devtools: `updating.rs`, with `follow_updates` started in `restarted`; the facts, the query, and the request; and the setting, in the WIT, `[settings]`, and its group. One flag keeps the timer's check and yours apart. `checked` comes from `date`, as in catalog's `fetching.rs`.
+- Catalog: `note-updates`, `update-notes`, and `row_badge`, `list`, `about`, and `section` in `page.rs`. Insert the banner at `STOPPED_AT` after the reads banner and before the stopped one. `list` gets a heading, shared with `heading` in `store_page.rs`.
+- `fork.rs`: story 1's check in place of its own, unless story 1 did it. Its test, exit code 4 and no folder, goes beside story 1's.
+- `docs/your-data.md` and `README.md`.
+
+**Check:** the extension tests. Then `scripts/window`, with a theme added from a folder that holds a newer pack. Put the list and the page in the pull request.

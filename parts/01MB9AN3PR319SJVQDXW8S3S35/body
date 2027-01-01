@@ -1,0 +1,21 @@
+Branch `doctor-sets-up-building`, from `upstream/main`.
+
+Needs: nothing
+
+**Tests first**
+
+- `doctor.rs`: the spec's cases. Whether git may run is a pure function of its path and whether Apple's tools are there. So is what is missing, from the source folder (a crate, a panel, only data) and what was found. The wait for Apple's installer takes the look and the sleep as closures.
+- `tests/daemon/your_extensions.rs`, not `#[ignore]`. This branch doesn't have `mozaic_command`, so give each call its own `HOME` and its own config, data and cache folders. Otherwise a failing test makes folders in your real settings.
+  - With an empty folder as its `PATH`: `ext customize git`, `ext new`, `ext add` of a local repository, and `ext update` of a repository in the test's own extensions folder. Each exits with 4 and leaves no new folder.
+  - With a `PATH` that holds only a script running the real git: `ext new` from a crate's template, and `ext add --yes` and `ext update --yes` of a repository with a `Cargo.toml`, exit with 4 before anything is built or changed. `ext new <name> --template theme` works.
+
+**Code**
+
+- A new `tools.rs` under `src/bin/mozaic/` takes the path from `Shell::new`. Use it in `build.rs` (`built`, `rustc_version`, `metadata`, `Cargo::build`, `refuse_imports`), `tested` in `panel.rs`, and `test` in `main.rs`. It puts `~/.cargo/bin` first, which can change which cargo builds: say so in the pull request.
+- `doctor.rs`: a field in `Found`, the first check in `checks`, a `look_building` beside `look_setup`, `building_json`, and the flags in `run`. The check before a command runs only what it needs, without `brew`.
+- That check prints its sentence and returns exit code 4, since an `Err` becomes 2 in `reported`. Call it in `customize` in `ext.rs` and `new` in `scaffold.rs` before `fresh_folder`. In `share.rs`, check git before the first git command, which in `update` is `remote get-url`, well before `staged`. Check the rest before `built`.
+- `ext fork` (the sources plan's story 7) needs the same check in place of its own. If `fork.rs` is in your base, change it here. Otherwise story 7 of this plan does.
+
+**Spec gap:** doctor calls Rust missing without rustup, which would refuse someone who builds today with another toolchain. Before a command, refuse when `cargo`, `rustc`, or `wasm-tools` can't run or Apple's tools are missing, but for an old Rust or a missing target only when rustup is there.
+
+**Check:** the command line tests. By hand, `apart env PATH=/usr/bin:/bin MOZAIC_SDK="$PWD" target/debug/mozaic doctor --building --json` names Rust and wasm-tools.

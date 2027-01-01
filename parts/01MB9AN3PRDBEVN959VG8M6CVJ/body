@@ -1,0 +1,17 @@
+Branch `app-offers-rust`, stacked on story 1.
+
+Needs: Doctor sets up just the tools for building extensions
+
+**Tests first**
+
+- A new `tooling.rs` in devtools, as pure functions: what is missing from doctor's JSON; what exit code 4 leads to for each command; when to look again and when to stop; and the workspace, with a space in `mozaic`'s path.
+- Catalog's `page.rs`: each row of the offer's table, its three titles, the setting-up state, and `Ready to build` with the button you first pressed. In `folds.rs`, an old `preview` without `needs-tools` still reads.
+
+**Code**
+
+- devtools: `tooling.rs`, the two requests, and a first look in `restarted`. `made` in `customizing.rs` handles exit code 4; `feedback.rs` calls it too. `preview` and `build` in `sharing.rs` set `needs-tools`. `:tools:<package>` takes its package from the shipped folder, as there is no copy yet.
+- Catalog: the fact, the request, a `Shown::Tools`, `new_page`, and `add_page`.
+
+**Check:** the extension tests. Then `PATH=<folder>:$PATH scripts/window <steps.ts>`, where that folder holds a `rustc` that only fails. The window has a temporary home, so your `~/.cargo/bin` isn't put before it. `Install…` may open its terminal, but never answer yes there: the window's `CARGO_HOME` and `RUSTUP_HOME` are your real ones. Put New extension, the Add page, and `:tools:` in the pull request. Ask the person you work with for the spec's check on a bare Mac.
+
+**Spec gap:** on that Mac, Apple's dialog can still open at the start, because the git extension runs `git` in each terminal's folder. Report that as a follow-up.

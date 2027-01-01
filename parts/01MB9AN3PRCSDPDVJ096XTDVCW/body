@@ -1,0 +1,10 @@
+The spec of the same name wins where the two disagree, except at each **Spec gap**. Work by the rules in "How to work from this plan" of "Separate development builds and the window's version check (plan)", `apart` included, and by the rules for tests in "Downloaded extensions: their own folder, prebuilt releases, and forks (plan)", here "the sources plan". What differs:
+
+- Every story goes upstream and none needs an issue. Each updates `docs/reference.md`, and `USAGE` for a new flag. A `[[feature]]` is a What's new entry, so add none.
+- New facts, requests, queries and records need no bump, as today. Only story 2 changes a recorded shape, catalog's `preview`, so run the worktree's `target/debug/mozaic ext bump` on catalog there. **Spec gap:** the spec says each story's bump is a patch. That is so only when "A patch version when you only add" (compatibility plan) is in your base; then bump each package you changed. Without it, story 2's bump raises catalog's minor: fill in the upcaster it stubs, and check the pins it moves in this repository. Other people's extensions that pin catalog at 0.8.0 then stop loading until they move the pin, so say that in the pull request.
+- Pictures go in the pull request light and dark, and stories 2, 7, 8 and 9 list their visible choices with options.
+- New requests and queries go in `not-tools`, and devtools' get the spec's `[[risk]]` rows.
+- "The command line tests" means `scripts/heavy cargo nextest run -p mozaicd`, then the `daemon` tests, as in the sources plan.
+- "The extension tests" means `scripts/heavy scripts/build-wasm`, `scripts/heavy cargo nextest run -p devtools-extension -p catalog-extension --run-ignored all`, and then the `daemon` tests.
+
+1 and 3 can be built at the same time. Both change `update` in `share.rs`; story 6 is the first to hold both.

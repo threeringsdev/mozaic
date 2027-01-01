@@ -1,0 +1,26 @@
+Branch `ext-outdated`, stacked on `update-a-download`, with stories 1 and 3 merged in.
+
+Needs: Doctor sets up just the tools for building extensions; A source update that fails leaves the version you have; Update a download, and go back
+
+**Tests first,** in a new `outdated.rs` under `src/bin/mozaic/`:
+
+- The spec's cases, with the limit, `curl`, and `git` as arguments. A stand-in that hangs, with a child that holds its output open, ends at a limit of 50 ms.
+- After each stop from story 3's hook: `ready`, and nothing changes. While the test holds story 3's lock: not `held`, and no waiting.
+- A leftover folder in `checking/` is removed when it is old and kept when it is new, with the time passed in.
+- `your_extensions.rs`, not `#[ignore]`: the packed theme from the sources plan's story 5, then a newer pack in the same folder. Use an empty `PATH` and a temporary `HOME`, since `tools.rs` adds `~/.cargo/bin`.
+
+**Code**
+
+- `outdated.rs`, and its line in `run` in `ext.rs`. Reuse `fetch.rs` and verification steps 1 to 3 from `package.rs`, with one deadline for each extension.
+- Run git and curl in process groups of their own, and kill the group: git's helpers hold the pipe open after git is gone.
+- Print the JSON on one line, last. `Tools::cli` in devtools joins errors into the output.
+- In `add` and `update`, where stories 1 and 3 meet the sources plan's, the git check stays on the source route: a download never needs git.
+- `docs/your-data.md` gets `checking/`.
+
+**Spec gaps**
+
+- Git Credential Manager can still open a window. Set `GCM_INTERACTIVE=never` too.
+- While another process updates, the marker is there and the folder is half changed, which would read as cut short. Try story 3's lock, shared, and only if its file exists, while looking at one folder. When it is taken, use the commit in `before.json` as `have`, or `HEAD` when there is none, and don't call it `held`.
+- The host's `SIGKILL` leaves the clone in `checking/`. Each run first removes those older than an hour; a newer one may belong to another run.
+
+**Check:** the command line tests. By hand with `apart`, and cargo's folders as in the compatibility plan's story 4, add the release published for the sources plan's story 5 and one extension from source. Run `outdated`, then run it again with `https_proxy=http://127.0.0.1:1`, which refuses every connection as if you were offline.

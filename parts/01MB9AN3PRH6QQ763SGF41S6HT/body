@@ -1,0 +1,9 @@
+Branch `add-page-adds-reviewed`, stacked on story 4, with `app-adds-prebuilt` merged in.
+
+Needs: Source installs take in only what you reviewed; The app adds prebuilt extensions
+
+**Tests first,** in devtools' `sharing.rs`: each `result`; a failure, which has no JSON; and `--expect` in the arguments of both the build and the add. A review from before a restart answers `Check it again first`.
+
+**Code:** `preview`, `build`, `add`, and `reviewed` in `sharing.rs`; `ASKS_TO_ADD` goes. The source route now remembers the `id`. If `app-offers-rust` is in your base, keep its handling of exit code 4 in the same functions. `added` in catalog's `page.rs` tells the two source reviews apart by `It can`, so keep that line.
+
+**Check:** the extension tests.

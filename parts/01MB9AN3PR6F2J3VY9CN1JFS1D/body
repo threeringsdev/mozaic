@@ -1,0 +1,18 @@
+Branch `update-from-its-page`, stacked on story 7, with `source-installs-expect` and `app-offers-rust` merged in.
+
+Needs: Extensions says when an update is out; Source installs take in only what you reviewed; The app offers to install Rust
+
+**Tests first**
+
+- devtools' `updating.rs`: the next stage from each exit code and `result`; the arguments for both names; a second update while one runs; what a restart makes of each stage; and the names each request refuses.
+- Catalog's `page.rs`: each stage, the offer, and the ordinary page for any other extension.
+- `your_extensions.rs`, ignored: extend story 7's test through review and update.
+
+**Spec gap:** the `echo` fixture can't be packed, as the sources plan says, so the theme takes its place.
+
+**Code**
+
+- devtools: the three requests in `reactor.rs`, which answer now and spawn the work; the running one, in `Builder`; and the local look after an update. This is the first branch with both `Making::Fork` and story 2's exit code 4, so `made` must offer Rust for a fork too. Test it.
+- Catalog: `note-update-review`, a `Shown::Update`, and `Update…` in the banner, in place of the command.
+
+**Check:** the extension tests. Then `scripts/window`: update the theme from its page, and put each stage you can hold in the pull request. By hand with `apart` and cargo's folders as in story 6, add a crate from a local repository and commit to that repository. Update it from its page, and while it builds run `apart target/debug/mozaic stop` and start Mozaic again. Then press `Try again`.

@@ -1,0 +1,16 @@
+Branch `inbox-says-updates`, stacked on story 8. It has `app-says-turned-off` through story 7.
+
+Needs: Update an extension from its page; The app says an extension is turned off
+
+**Tests first**
+
+- devtools' `updating.rs`: the words for one, two, and three; told once; raised again only while `signals` has it; cleared when none is left; and `updates-told` dropping what is no longer ready.
+- Catalog's `inbox.rs`: an off extension's line changes its words, its first button, and `said`, so `plan` raises it again. After a restart it isn't raised twice.
+- Catalog's `page.rs`: each row of the off extension's table, for a range and for another reason.
+
+**Code**
+
+- devtools: `updates-told`, the line, and `mozaic:attention/queries` in `world optional`.
+- Catalog: `Held` in `inbox.rs` gains the updates. Fill them from `note-updates`, and from `update-notes` where `failed-start-stays-alone` fills the load problems after a restart. `unloaded_issue` and `unloaded_banner` take the entry. `fix-load` still sends the daemon's line; only `Issue.said` gains the version.
+
+**Check:** the extension tests. Then `scripts/window` with a theme out of range and a pack that fits. Catalog's line takes 30 quiet seconds. Put both Inbox lines and the page in the pull request.

@@ -1,0 +1,24 @@
+Branch `failed-update-keeps-yours`, from `upstream/main`.
+
+Needs: nothing
+
+**Tests first,** in `share.rs`, with local repositories, a build closure that writes chosen bytes, and a hook that can stop or fail after any step:
+
+- The spec's cases under "`share.rs`, updating", except `--expect`, `--json`, the load check and a `[uses]` that doesn't parse (story 4; this branch has no `[uses]`), and `outdated` (story 6).
+- The gaps below: a held lock with a limit of zero, a leftover `index.lock`, and a panel without `wit/`.
+
+**Code**
+
+- Split out an `update_in` that takes the paths, the build, the question, and the hook, as `link_in` in `ext.rs` does. The swap and putting back go in a new `updating.rs` beside it.
+- `before.json` takes the commit from `HEAD`, since an older install may have no `mozaic.commit`. It keeps the pin and the confirmed tools' config value as they are, absent ones too; `pins.rs` needs a way to put that back. Write it before the key, and remove the key before the folder.
+- `reviewed` on the version you have, and `tool_changes`, become best effort.
+- Don't mark the live folder `.building`: an update cut short would leave the mark, and Mozaic would skip it.
+
+**Spec gaps**
+
+- Updates from the app and a terminal can meet, and the second would think the first was cut short. Hold `.git/mozaic-updating.lock` with `File::try_lock` from the yes to the end, and while reading the marker. Wait for it up to 10 seconds, with the limit as an argument, then say another update is running and stop: story 6 holds it for a moment too. Once you hold it, call `untouched` again: a question can wait for hours.
+- The host stops devtools' commands with `SIGKILL`, which makes git leave `.git/index.lock`. With the marker there and the lock held, remove `index.lock` and `config.lock` before putting anything back. When one is there, the command in the "cut short" sentence removes it first.
+- Adding a panel from git stops today: `staged` reads `wit/` from the clone, which a panel's repository leaves out. Read its package with `panel::installed` from `panel.wit`, in a helper that story 6 uses too.
+- `built_panel` opens a panel beside your terminal after a first build, which a staging clone always is. Tell it not to. `pack-an-extension` needs the same; the second to land reuses it.
+
+**Check:** the command line tests.
