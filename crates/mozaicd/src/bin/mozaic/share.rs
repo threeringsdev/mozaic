@@ -10,12 +10,14 @@ use crate::forget;
 use crate::pins;
 use crate::review::{Review, review, shown};
 use crate::source::{self, Source};
-use crate::{git, prebuilt, prompt, staging};
+use crate::{git, prebuilt, prompt, staging, update};
 
 const YES: &str = "--yes";
 const REV: &str = "--rev";
 const BUILD: &str = "--build";
 const FORGET: &str = "--forget";
+const YOURS: &str = "--yours";
+const REMOVE: &str = "usage: mozaic ext remove <name> [--yours] [--forget] [--yes]";
 const COMMIT: &str = "mozaic.commit";
 const PINNED: &str = "mozaic.rev";
 const STAGING: &str = "adding";
@@ -220,7 +222,7 @@ fn tool_changes(paths: &Paths, folder: &Path, staged: &Path) -> Result<String, S
 }
 
 fn pinned_by(paths: &Paths, name: &str) -> Result<(PathBuf, String), String> {
-    match installed::find(paths, name)? {
+    match staging::found(paths, name)? {
         Some(Found::Download(download)) => Ok((download.folder, download.name)),
         Some(Found::Yours(folder)) if git::run(&folder, &["config", "--get", ADDED]).is_ok() => {
             Ok((folder, name.to_owned()))
@@ -419,6 +421,10 @@ fn code_changes(folder: &Path, old: &str, new: &str) -> Result<(), String> {
 }
 
 pub fn update(args: &[String]) -> Result<ExitCode, String> {
+    let paths = paths()?;
+    if let Some(done) = update::of_a_download(&paths, args)? {
+        return Ok(done);
+    }
     let Given {
         what: name,
         yes,
@@ -426,7 +432,6 @@ pub fn update(args: &[String]) -> Result<ExitCode, String> {
         rev,
     } = given(args)?;
     let given_rev = rev;
-    let paths = paths()?;
     let folder = paths.your_extensions().join(name);
     let metadata = std::fs::symlink_metadata(&folder)
         .map_err(|_| format!("you have no extension named {name}"))?;
@@ -497,6 +502,7 @@ pub fn update(args: &[String]) -> Result<ExitCode, String> {
 #[derive(Debug, PartialEq, Eq)]
 struct Removal<'a> {
     name: &'a str,
+    yours: bool,
     forget: bool,
     yes: bool,
 }
@@ -504,30 +510,37 @@ struct Removal<'a> {
 fn removal(args: &[String]) -> Result<Removal<'_>, String> {
     let mut found = Removal {
         name: "",
+        yours: false,
         forget: false,
         yes: false,
     };
     for arg in args {
         match arg.as_str() {
+            YOURS => found.yours = true,
             FORGET => found.forget = true,
             YES => found.yes = true,
             other if other.starts_with("--") => {
                 return Err(format!("mozaic ext remove doesn't take {other}"));
             }
             _ if found.name.is_empty() => found.name = arg,
-            _ => return Err("usage: mozaic ext remove <name> [--forget] [--yes]".to_owned()),
+            _ => return Err(REMOVE.to_owned()),
         }
     }
     if found.name.is_empty() {
-        return Err("usage: mozaic ext remove <name> [--forget] [--yes]".to_owned());
+        return Err(REMOVE.to_owned());
     }
     Ok(found)
 }
 
 pub fn remove(args: &[String]) -> Result<ExitCode, String> {
-    let Removal { name, forget, yes } = removal(args)?;
+    let Removal {
+        name,
+        yours,
+        forget,
+        yes,
+    } = removal(args)?;
     let paths = paths()?;
-    let found = sought(&paths, name)?;
+    let found = sought(&paths, name, yours)?;
     let code = remove_found(&paths, name, &found, forget, |question, otherwise| {
         agreed(yes, question, otherwise)
     })?;
@@ -537,8 +550,14 @@ pub fn remove(args: &[String]) -> Result<ExitCode, String> {
     Ok(code)
 }
 
-fn sought(paths: &Paths, name: &str) -> Result<Found, String> {
-    installed::find(paths, name)?.ok_or_else(|| format!("you have no extension named {name}"))
+fn sought(paths: &Paths, name: &str, yours: bool) -> Result<Found, String> {
+    match staging::found(paths, name)? {
+        Some(Found::Download(download)) if yours => Err(format!(
+            "you have no folder of your own named {name}; {} is a download, so it stays",
+            download.name
+        )),
+        found => found.ok_or_else(|| format!("you have no extension named {name}")),
+    }
 }
 
 fn download_of(paths: &Paths, package: &str) -> Result<Option<Download>, String> {
@@ -577,16 +596,19 @@ fn under(paths: &Paths, own: &Package) -> Option<String> {
     let theirs = package_in(&folder)?.version;
     let back = format!("the downloaded {name} {theirs} loads again within a few seconds");
     Some(if newer(&own.version, &theirs) {
-        format!(
-            "{back}. Facts it recorded at {} can't be read by {theirs}, so it may stop until you update again.",
-            own.version
-        )
+        format!("{back}. {}", facts_unread(&own.version, &theirs))
     } else {
         back
     })
 }
 
-fn newer(version: &str, than: &str) -> bool {
+pub fn facts_unread(at: &str, by: &str) -> String {
+    format!(
+        "Facts it recorded at {at} can't be read by {by}, so it may stop until you update again."
+    )
+}
+
+pub fn newer(version: &str, than: &str) -> bool {
     matches!(
         (Version::parse(version), Version::parse(than)),
         (Ok(version), Ok(than)) if version > than
@@ -932,11 +954,13 @@ mod tests {
         assert_eq!(
             removal(&args(&["--yes", "pr-watch", "--forget"])).unwrap(),
             Removal {
+                yours: false,
                 name: "pr-watch",
                 forget: true,
                 yes: true
             }
         );
+        assert!(removal(&args(&["tally", "--yours"])).unwrap().yours);
         assert!(removal(&args(&["--forget"])).is_err());
         assert!(removal(&args(&["a", "b"])).is_err());
         assert!(removal(&args(&["a", "--other"])).is_err());
@@ -1031,11 +1055,15 @@ mod tests {
         forget: bool,
         agree: impl FnOnce(&str, &str) -> bool,
     ) -> Result<ExitCode, String> {
-        remove_found(paths, name, &sought(paths, name)?, forget, agree)
+        remove_found(paths, name, &sought(paths, name, false)?, forget, agree)
     }
 
     fn after(home: &Home, name: &str) -> String {
-        after_removing(&home.paths, name, &sought(&home.paths, name).unwrap())
+        after_removing(
+            &home.paths,
+            name,
+            &sought(&home.paths, name, false).unwrap(),
+        )
     }
 
     #[test]
@@ -1059,6 +1087,31 @@ mod tests {
                 .exists()
         );
         assert!(data.exists());
+    }
+
+    #[test]
+    fn a_removal_of_only_yours_never_reaches_a_download_with_that_name() {
+        let home = home();
+        let download = downloads::installed(&home.paths.data, "kim:tally", "0.3.0");
+        for name in ["tally", "kim-tally", "kim:tally"] {
+            assert_eq!(
+                sought(&home.paths, name, true).unwrap_err(),
+                format!(
+                    "you have no folder of your own named {name}; kim:tally is a download, so it stays"
+                )
+            );
+        }
+        assert_eq!(
+            sought(&home.paths, "nothing", true).unwrap_err(),
+            "you have no extension named nothing"
+        );
+        let mine = home.paths.your_extensions().join("tally");
+        downloads::holding(&mine, "me:tally", "0.1.0");
+        assert_eq!(
+            sought(&home.paths, "tally", true),
+            Ok(Found::Yours(mine.clone()))
+        );
+        assert!(download.is_dir());
     }
 
     #[test]

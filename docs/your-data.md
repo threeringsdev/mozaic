@@ -13,7 +13,7 @@ These are the installed app's places. A Mozaic you run from a checkout may keep 
 | `.../content.sqlite` | The content store: what each command printed, text from files you opened, and the larger parts of your agent's work (tool output, tool input, diffs, pictures you attached). It is plain text and pictures, not encrypted. |
 | `.../logs/` | One log file per extension, for what it writes to its error output. |
 | `.../extensions/` | Each extension's own data, in a folder named for it. |
-| `.../installed/` | Extensions someone else built, each in a folder named for its package. `.records/` in it says where each came from, when you added it, its files, and what you let its tools do. `.staging/` holds one while Mozaic checks it and asks you, and is emptied after. |
+| `.../installed/` | Extensions someone else built, each in a folder named for its package. `.records/` in it says where each came from, when you added it, its files, and what you let its tools do. `.previous/` keeps the version before each update, with the same about it, so you can go back. `.staging/` holds one while Mozaic checks it and asks you, and is emptied after. |
 | `.../pty/` | What keeps your shells running when the window is closed. |
 | `.../versions/` | What the update helper in the installed app keeps: a downloaded version, and earlier versions of the app, each with your data as it was then. |
 | `.../daemon.lock` | Nothing. The daemon holds it while it runs, so a second one can't start on the same folder. |
@@ -91,7 +91,7 @@ It can't forget two things yet. The facts the extension recorded stay in the log
 
 ## What leaves your Mac when you add one
 
-`mozaic ext add <GitHub link> --prebuilt` downloads two files from GitHub with the `curl` that comes with macOS. GitHub sees your address and which extension you asked for. Mozaic sends no token, no cookie, and nothing about you, and it doesn't read your `.curlrc`. Nothing is downloaded until you run it.
+`mozaic ext add <GitHub link> --prebuilt` downloads two files from GitHub with the `curl` that comes with macOS, and `mozaic ext update` does the same for an extension you added that way. In Extensions, **Check it** and **Add it** do it too, for a GitHub link. GitHub sees your address and which extension you asked for. Mozaic sends no token, no cookie, and nothing about you, and it doesn't read your `.curlrc`. Nothing is downloaded until you run one of them. When there is no release to download, **Check it** clones the repository with your own `git`, as `mozaic ext add <git url>` does. `mozaic ext fork` clones the extension's repository with your own `git`, so its host sees what it sees of any clone, and building the fork downloads the crates it uses.
 
 ## Uninstall Mozaic
 

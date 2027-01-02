@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::process::ExitCode;
 
-use mozaicd::installed::{self, Found};
+use mozaicd::installed::{self, Found, Record};
 use mozaicd::{ADDED, Paths, READS_CONFIRMED};
 
 use crate::{git, prompt, staging};
@@ -37,12 +37,37 @@ fn confirmed(folder: &Path) -> bool {
     git::run(folder, &["config", "--get", READS_CONFIRMED]).is_ok_and(|said| said == "true")
 }
 
+struct Seen {
+    record: Record,
+    tools: Vec<String>,
+}
+
+impl Seen {
+    fn of(folder: &Path) -> Result<Self, String> {
+        Ok(Seen {
+            record: installed::record(folder)?,
+            tools: flagged(folder)?,
+        })
+    }
+}
+
+fn answer(folder: &Path, seen: Option<Seen>) -> Result<(), String> {
+    let _alone = staging::alone_with(folder, staging::WAIT)?;
+    let mut record = installed::record(folder)?;
+    record.reads_confirmed = match seen {
+        Some(seen) if seen.record != record => {
+            return Err(staging::changed_meanwhile(&record.package));
+        }
+        Some(seen) => seen.tools,
+        None => Vec::new(),
+    };
+    installed::keep(folder, &record)
+}
+
 fn set(folder: &Path, on: bool) -> Result<(), String> {
     if mozaicd::downloaded(folder) {
-        let _alone = staging::alone_with(folder, staging::WAIT)?;
-        let mut record = mozaicd::installed::record(folder)?;
-        record.reads_confirmed = if on { flagged(folder)? } else { Vec::new() };
-        return mozaicd::installed::keep(folder, &record);
+        let seen = on.then(|| Seen::of(folder)).transpose()?;
+        return answer(folder, seen);
     }
     git::run(
         folder,
@@ -82,6 +107,13 @@ pub fn answered(name: &str, allowed: bool) -> String {
     }
 }
 
+pub fn asked_first(name: &str, tools: &[String]) -> String {
+    format!(
+        "your agent will ask before each use of {}; mozaic ext reads {name} on lets it call {name}'s read tools without asking",
+        tools.join(", ")
+    )
+}
+
 pub fn run(args: &[String]) -> Result<ExitCode, String> {
     let (name, choice) = match args {
         [name] => (name, None),
@@ -94,7 +126,7 @@ pub fn run(args: &[String]) -> Result<ExitCode, String> {
 }
 
 fn chosen(paths: &Paths, name: &str, choice: Option<bool>) -> Result<String, String> {
-    let (folder, name) = match installed::find(paths, name)? {
+    let (folder, name) = match staging::found(paths, name)? {
         None => return Err(format!("you have no extension named {name}")),
         Some(Found::Download(download)) => (download.folder, download.name),
         Some(Found::Yours(folder)) => {
@@ -172,6 +204,32 @@ mod tests {
         let tools = crate::pins::Definitions::from([("look".to_owned(), "it".to_owned())]);
         downloads::waits_its_turn(dir.path(), || crate::pins::pin(&folder, &tools).unwrap());
         assert_eq!(mozaicd::installed::record(&folder).unwrap().tools, tools);
+    }
+
+    #[test]
+    fn a_yes_to_the_read_tools_you_saw_never_covers_ones_an_update_brought_since() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = download(dir.path(), LOOK);
+        downloads::recorded(&folder, "kim:git");
+        let seen = Seen::of(&folder).unwrap();
+        download(
+            dir.path(),
+            &format!("{LOOK}\n[[tool]]\nfunction = \"peek\"\nreads = true\n"),
+        );
+        let updated = mozaicd::installed::Record {
+            version: "0.2.0".to_owned(),
+            ..downloads::record_of("kim:git")
+        };
+        mozaicd::installed::keep(&folder, &updated).unwrap();
+        assert_eq!(
+            answer(&folder, Some(seen)).unwrap_err(),
+            "kim:git changed while you were looking at it; run it again"
+        );
+        assert_eq!(mozaicd::installed::record(&folder).unwrap(), updated);
+        answer(&folder, Some(Seen::of(&folder).unwrap())).unwrap();
+        assert!(!held_back(&folder));
+        answer(&folder, None).unwrap();
+        assert!(held_back(&folder));
     }
 
     #[test]
