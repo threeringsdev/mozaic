@@ -93,9 +93,12 @@ struct Problem {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Status {
     installed: Release,
     staged: Option<Release>,
+    #[serde(default)]
+    installs_by_itself: bool,
     skipped: Vec<Skipped>,
     kept: Vec<PutAside>,
     outcome: Option<Ended>,
@@ -200,6 +203,7 @@ pub fn stands(said: &str) -> Result<Now, Refusal> {
     let is_newer = |staged: &Release| is_higher(&staged.version, &status.installed.version);
     Ok(Now {
         unfinished: status.step.is_some(),
+        installs_by_itself: status.installs_by_itself,
         standing: Standing {
             staged: status.staged.filter(is_newer),
             installed: Some(status.installed),
@@ -241,6 +245,7 @@ mod tests {
         json!({
             "installed": { "version": "0.2.0", "page": page("0.2.0") },
             "staged": { "version": "0.2.2", "page": page("0.2.2") },
+            "installsByItself": true,
             "skipped": [
                 { "page": page("0.2.1"), "version": "0.2.1", "why": "did-not-start", "later": 1 },
                 { "page": page("0.2.3"), "version": "0.2.3", "why": "bad-download", "problem": "Bad.", "sha256": "ab" },
@@ -316,6 +321,7 @@ mod tests {
             stands(&said().to_string()),
             Ok(Now {
                 standing: expected,
+                installs_by_itself: true,
                 unfinished: true,
             })
         );
@@ -327,11 +333,12 @@ mod tests {
         for none in ["staged", "outcome", "step"] {
             quiet[none] = json!(null);
         }
+        quiet.as_object_mut().unwrap().remove("installsByItself");
         for empty in ["skipped", "kept"] {
             quiet[empty] = json!([]);
         }
         let now = stands(&quiet.to_string()).unwrap();
-        assert!(!now.unfinished);
+        assert!(!now.unfinished && !now.installs_by_itself);
         assert_eq!(
             now.standing,
             Standing {

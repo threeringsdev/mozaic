@@ -117,7 +117,7 @@ Every extension follows the same path, and its page in Extensions shows the step
 **Updates.**
 - An extension you added: `mozaic ext update <name>` shows the commit and the files that changed, and what its newest version adds, before taking it in.
 - A built-in you changed: when the built-in version moves on, your copy's page in Extensions says so and offers to have your agent merge the new version into your copy.
-- Mozaic itself: `git pull`, then run the build steps below again from step 2.
+- Mozaic itself: the installed app downloads a new version and shows **Update ready** at the top of the window. In a checkout, run `git pull`, then the build steps below again from step 2.
 
 ### Find files and arrange panels
 

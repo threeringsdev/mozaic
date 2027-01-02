@@ -2,8 +2,8 @@ use mozaic_wit_json::Event;
 use serde::{Deserialize, Serialize};
 
 use crate::mozaic_updater::{
-    Dismissed, Fold, Known, Looked, QuietEnded, QuietWanted, Refused, Standing, StateReply,
-    Upcasters, UpdateReply, UpdateStatusReply,
+    Dismissed, Fold, Known, Looked, NextOpening, QuietEnded, QuietWanted, Refused, Standing,
+    StateReply, Upcasters, UpdateReply, UpdateStatusReply,
 };
 use crate::showing;
 
@@ -16,6 +16,11 @@ impl Upcasters for Updates {}
 impl Fold for Updates {
     fn standing(&mut self, event: Event<Standing>) -> Result<(), String> {
         self.0.stands(event.payload);
+        Ok(())
+    }
+
+    fn next_opening(&mut self, event: Event<NextOpening>) -> Result<(), String> {
+        self.0.opens_next(event.payload);
         Ok(())
     }
 
@@ -117,6 +122,10 @@ mod tests {
         let mut folded = mozaic_fold::folded!(Updates, mozaic_updater);
         folded.fold("standing", standing);
         folded
+    }
+
+    fn installs(folded: &mut Folded<Updates>, installs: bool) {
+        folded.fold("next-opening", json!({ "installs": installs }));
     }
 
     fn blocks(folded: &Folded<Updates>) -> Vec<Value> {
@@ -241,7 +250,8 @@ mod tests {
 
     #[test]
     fn a_staged_version_is_ready_and_asks_before_it_restarts() {
-        let folded = folded(staged("0.2.1"));
+        let mut folded = folded(staged("0.2.1"));
+        installs(&mut folded, true);
         let ready = only(&folded);
         assert_eq!(ready["title"], "Mozaic 0.2.1 is ready");
         assert_eq!(ready["tone"], "info");
@@ -387,7 +397,8 @@ mod tests {
 
     #[test]
     fn a_version_that_wasnt_installed_offers_only_itself() {
-        let newer = after(staged("0.2.2"), ended("not-applied", None));
+        let mut newer = after(staged("0.2.2"), ended("not-applied", None));
+        installs(&mut newer, true);
         let both = blocks(&newer);
         assert_eq!(buttons(&both[0]), [dismiss()]);
         assert_eq!(both[1]["title"], "Mozaic 0.2.2 is ready");
@@ -423,16 +434,25 @@ mod tests {
     }
 
     #[test]
-    fn a_version_that_failed_before_is_installed_only_when_you_choose() {
-        for ending in ["not-applied", "rolled-back", "rollback-incomplete"] {
-            let mut folded = after(staged("0.2.1"), ended(ending, None));
-            folded.fold("dismissed", json!({ "id": "9-1" }));
-            assert_eq!(
-                only(&folded)["detail"],
-                "Choose when to install it. You have 0.2.0.",
-                "{ending}"
-            );
-        }
+    fn a_ready_version_that_doesnt_install_by_itself_is_left_to_you() {
+        let mut folded = folded(staged("0.2.1"));
+        installs(&mut folded, true);
+        installs(&mut folded, false);
+        let ready = only(&folded);
+        assert_eq!(ready["title"], "Mozaic 0.2.1 is ready");
+        assert_eq!(
+            ready["detail"],
+            "Choose when to install it. You have 0.2.0."
+        );
+        assert_eq!(
+            buttons(&ready),
+            [
+                asks("Restart now", "restart-now"),
+                asks("When Claude is quiet", "when-quiet"),
+                whats_new("0.2.1"),
+            ]
+        );
+        assert_eq!(chip(&folded)[0], "Update ready");
     }
 
     #[test]

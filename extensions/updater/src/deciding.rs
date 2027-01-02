@@ -1,6 +1,6 @@
 use crate::mozaic_updater::{
-    Channel, Dismissed, Ending, Known, Looked, Outcome, QuietEnded, QuietWanted, Refused, Settings,
-    Standing, WhyEnded,
+    Channel, Dismissed, Ending, Known, Looked, NextOpening, Outcome, QuietEnded, QuietWanted,
+    Refused, Settings, Standing, WhyEnded,
 };
 
 const FROM_SOURCE: &str = "This Mozaic is built from source, so it updates with git.";
@@ -24,6 +24,7 @@ pub struct Refusal {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Now {
     pub standing: Standing,
+    pub installs_by_itself: bool,
     pub unfinished: bool,
 }
 
@@ -50,6 +51,7 @@ pub enum Timer {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Fact {
     Standing(Box<Standing>),
+    NextOpening(NextOpening),
     Looked(Looked),
     QuietWanted(QuietWanted),
     QuietEnded(QuietEnded),
@@ -181,6 +183,7 @@ impl Deciding {
     fn record(&mut self, fact: Fact) {
         match fact.clone() {
             Fact::Standing(standing) => self.known.stands(*standing),
+            Fact::NextOpening(next) => self.known.opens_next(next),
             Fact::Looked(looked) => self.known.looked(looked),
             Fact::QuietWanted(wanted) => self.known.wants_quiet(wanted),
             Fact::QuietEnded(_) => self.known.stops_waiting(),
@@ -208,6 +211,12 @@ impl Deciding {
         }
     }
 
+    fn opens_next(&mut self, installs: bool) {
+        if self.known.installs_by_itself != installs {
+            self.record(Fact::NextOpening(NextOpening { installs }));
+        }
+    }
+
     fn ask_status(&mut self) {
         if self.asking {
             self.ask_again = true;
@@ -222,6 +231,7 @@ impl Deciding {
         if let Ok(now) = answer {
             self.stood = true;
             self.unfinished = now.unfinished;
+            self.opens_next(now.installs_by_itself);
             self.stand(now.standing);
             self.time_updated();
             self.discard_a_candidate();
@@ -373,6 +383,9 @@ impl Deciding {
             self.discard();
         }
         self.discard_a_candidate();
+        if self.known.staged().is_some() && !self.discarding.running {
+            self.ask_status();
+        }
     }
 
     fn discard(&mut self) {
@@ -585,6 +598,7 @@ mod tests {
     fn stands(standing: Standing) -> Happened {
         Happened::Stands(Ok(Box::new(Now {
             standing,
+            installs_by_itself: false,
             unfinished: false,
         })))
     }
@@ -592,6 +606,7 @@ mod tests {
     fn mid_run(standing: Standing) -> Happened {
         Happened::Stands(Ok(Box::new(Now {
             standing,
+            installs_by_itself: false,
             unfinished: true,
         })))
     }
@@ -1272,7 +1287,33 @@ mod tests {
             [Do::Run(Run::Discard)]
         );
         let mut finished = with(PRERELEASE, standing(Some("0.2.1")));
-        assert_eq!(finished.hear(Happened::Settings(SETTINGS)), []);
+        let did = finished.hear(Happened::Settings(SETTINGS));
+        assert!(!did.contains(&Do::Run(Run::Discard)), "{did:?}");
+    }
+
+    #[test]
+    fn a_setting_that_may_change_when_a_version_installs_asks_how_mozaic_stands() {
+        let mut deciding = with(CHECK_OFF, standing(Some("0.2.1")));
+        assert_eq!(
+            deciding.hear(Happened::Settings(SETTINGS)),
+            [Do::Run(Run::Status)]
+        );
+        let now = |installs_by_itself| {
+            Happened::Stands(Ok(Box::new(Now {
+                standing: standing(Some("0.2.1")),
+                installs_by_itself,
+                unfinished: false,
+            })))
+        };
+        let records = |installs| Do::Record(Fact::NextOpening(NextOpening { installs }));
+        assert_eq!(deciding.hear(now(true)), [records(true)]);
+        deciding.hear(Happened::OutcomeChanged);
+        assert_eq!(deciding.hear(now(true)), []);
+        deciding.hear(Happened::OutcomeChanged);
+        assert_eq!(deciding.hear(now(false)), [records(false)]);
+        assert_eq!(deciding.hear(Happened::Settings(SETTINGS)), []);
+        let mut nothing_staged = with(CHECK_OFF, standing(None));
+        assert_eq!(nothing_staged.hear(Happened::Settings(SETTINGS)), []);
     }
 
     #[test]

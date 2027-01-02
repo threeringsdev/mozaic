@@ -1,5 +1,5 @@
 /// Tells you when there is a new version of the Mozaic app, installs it when you say so, and takes you back to the version before. The update helper inside the app does the work; a Mozaic built from source has none and updates with git.
-package mozaic:updater@0.1.0;
+package mozaic:updater@0.2.0;
 
 interface types {
   /// A version of Mozaic, and the address of its release page.
@@ -108,6 +108,11 @@ interface facts {
     log: string,
   }
 
+  /// Whether the staged version installs by itself the next time you open Mozaic, as the update helper last said. It is left to you while looking is off, when it is a release candidate and you chose stable, and when it failed before.
+  record next-opening {
+    installs: bool,
+  }
+
   /// Mozaic looked for a new version, with when as you would say it, such as 1 January at 14:32, and the sentence when it couldn't.
   record looked {
     at: string,
@@ -137,15 +142,16 @@ interface facts {
 }
 
 interface folds {
-  use facts.{standing, looked, quiet-wanted, quiet-ended, refused, dismissed};
+  use facts.{standing, next-opening, looked, quiet-wanted, quiet-ended, refused, dismissed};
 }
 
 interface knowledge {
   use facts.{standing, looked, refused};
 
-  /// What the updater knows: the last `standing`, when it last looked, the version it waits to install until Claude is quiet, why it can't install one, and the outcome that is no longer news.
+  /// What the updater knows: the last `standing`, whether the staged version installs the next time you open Mozaic, when it last looked, the version it waits to install until Claude is quiet, why it can't install one, and the outcome that is no longer news.
   record known {
     standing: option<standing>,
+    installs-by-itself: bool,
     looked: option<looked>,
     waiting: option<string>,
     refused: option<refused>,
@@ -194,7 +200,7 @@ interface settings {
   }
 
   record settings {
-    /// Asks GitHub every 6 hours and downloads a new version in the background. Turning it off also throws away a downloaded version that isn't installed yet.
+    /// Asks GitHub every 6 hours and downloads a new version in the background. Turning it off also throws away a downloaded version that isn't installed yet. While it is off, no version installs by itself.
     check: bool,
     /// Which versions you get: stable, or prerelease to also get release candidates. Going back to stable throws away a downloaded release candidate.
     channel: channel,
