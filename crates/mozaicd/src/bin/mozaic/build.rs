@@ -307,6 +307,7 @@ pub fn built(
         return crate::panel::built_panel(folder, into, report, profile, packing);
     }
     if !folder.join(CARGO).is_file() {
+        let _building = Building(into.join(BUILDING));
         return data_only(folder, into);
     }
     write_workspace_if_yours(folder)?;
