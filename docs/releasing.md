@@ -16,6 +16,11 @@ Pushing a tag such as `v0.2.0` to `threeringsdev/mozaic` makes a signed, notariz
 3. Wait for the **Build** job, then approve the `release` environment in the run. The **Sign and notarize** job signs the app, has Apple notarize the app and the DMG, checks every signature, and starts the app's daemon once.
 4. Open the draft on the releases page. It has the DMG, a zip of the app, `manifest.json`, and `SHA256SUMS`, with notes on installing it above the list of changes. A tag with a `-`, such as `v0.2.0-rc.1`, is marked as a prerelease.
 5. Install the DMG on a Mac and try it, then publish the draft.
+6. For a release candidate, add to the notes which extensions' versions changed since the last release, and publish it some days before the version it leads to. [Extension authors](extensions/releases.md) try their extensions on it. This lists the changed versions:
+
+   ```sh
+   git diff <last release> <this release> -- 'extensions/*/wit/*.wit' ':!extensions/*/wit/history/*' | grep '^[-+]package '
+   ```
 
 When a run fails for a reason outside the repository, such as Apple's service being down, run its failed jobs again. If **Draft the release** is the one that failed, first delete the draft it may have left. When something has to be fixed, fix it on `main` and make a new tag. Don't move a tag.
 
