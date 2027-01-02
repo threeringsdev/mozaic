@@ -4,15 +4,18 @@ use semver::Version;
 use serde::Serialize;
 
 use crate::checking;
+use crate::next::installs_by_itself;
 use crate::runs::{self, Outcome, PutAside, Step};
 use crate::state::{self, Skip};
 use crate::tools::day;
 use crate::world::World;
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Status {
     installed: Release,
     staged: Option<Release>,
+    installs_by_itself: bool,
     skipped: Vec<LeftAlone>,
     kept: Vec<Kept>,
     outcome: Option<Outcome>,
@@ -56,9 +59,11 @@ pub fn status(world: &World) -> anyhow::Result<Status> {
         skip,
     });
     let step = runs::update(world).readable().map(|update| update.step);
+    let (installed, staged) = (checking::version_of(&world.app)?, state::staged(world));
     Ok(Status {
-        installed: release(checking::version_of(&world.app)?),
-        staged: state::staged(world).map(release),
+        installs_by_itself: installs_by_itself(world, staged.as_ref(), &installed),
+        installed: release(installed),
+        staged: staged.map(release),
         skipped: skipped.collect(),
         kept: runs::kept(world)
             .into_iter()

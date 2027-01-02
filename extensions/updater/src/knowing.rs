@@ -1,7 +1,7 @@
 use semver::Version;
 
 use crate::mozaic_updater::{
-    Dismissed, Ending, Known, Looked, Outcome, QuietWanted, Refused, Standing,
+    Dismissed, Ending, Known, Looked, NextOpening, Outcome, QuietWanted, Refused, Standing,
 };
 
 pub fn is_higher(version: &str, than: &str) -> bool {
@@ -56,6 +56,10 @@ impl Known {
             .filter(|refused| goes_on(&refused.version));
         (self.waiting, self.refused) = (waiting, refused);
         self.standing = Some(standing);
+    }
+
+    pub fn opens_next(&mut self, NextOpening { installs }: NextOpening) {
+        self.installs_by_itself = installs;
     }
 
     pub fn looked(&mut self, looked: Looked) {

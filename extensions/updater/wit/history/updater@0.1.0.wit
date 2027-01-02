@@ -1,0 +1,202 @@
+/// Tells you when there is a new version of the Mozaic app, installs it when you say so, and takes you back to the version before. The update helper inside the app does the work; a Mozaic built from source has none and updates with git.
+package mozaic:updater@0.1.0;
+
+interface types {
+  /// A version of Mozaic, and the address of its release page.
+  record release {
+    version: string,
+    page: string,
+  }
+
+  /// Why a version isn't downloaded again by itself.
+  enum why {
+    /// The download wasn't what the release said, or wasn't signed by Mozaic's developer.
+    bad-download,
+    /// It was installed and didn't start, so the version before came back.
+    did-not-start,
+    /// You went back from it.
+    went-back,
+  }
+
+  /// A version that isn't downloaded again until you ask.
+  record left-alone {
+    version: string,
+    why: why,
+    /// What was wrong with it, as a sentence.
+    problem: option<string>,
+  }
+
+  /// What put a version aside.
+  enum maker {
+    /// An update, which replaced it.
+    update,
+    /// You went back from it.
+    go-back,
+    /// An update that failed and couldn't be undone.
+    rollback-incomplete,
+  }
+
+  /// What the helper wrote about a version it keeps.
+  record about-kept {
+    made-by: maker,
+    version: option<string>,
+    /// The size of its app and data.
+    bytes: u64,
+    /// The day it was put aside, such as 15 January.
+    day: string,
+  }
+
+  /// A version that is kept with its data as it was then. `about` is none when what the helper wrote about it can't be read.
+  record kept {
+    id: string,
+    folder: string,
+    about: option<about-kept>,
+  }
+
+  /// What the helper was asked to do.
+  enum run {
+    apply,
+    go-back,
+  }
+
+  /// How a run of the helper ended.
+  enum ending {
+    /// The new version is installed.
+    applied,
+    /// The earlier version is back.
+    went-back,
+    /// It stopped before it changed anything.
+    not-applied,
+    /// The version it installed didn't start, so the one before is back.
+    rolled-back,
+    /// The version it installed didn't start, and the one before couldn't be put back whole.
+    rollback-incomplete,
+  }
+
+  /// The last run of the helper: `before` is the version you had, `after` the one it was to install, `why` what went wrong, and `kept` the id of what a failed run put aside.
+  record outcome {
+    id: string,
+    run: run,
+    ending: ending,
+    before: option<string>,
+    after: option<string>,
+    why: option<string>,
+    kept: option<string>,
+  }
+
+  /// Why Mozaic no longer waits for Claude to be quiet.
+  enum why-ended {
+    /// You chose Don't wait.
+    stopped,
+    /// You chose Restart now.
+    restarting,
+    /// The helper can't install it.
+    refused,
+  }
+}
+
+interface facts {
+  use types.{release, left-alone, kept, outcome, why-ended};
+
+  /// How the installed app stands, as its update helper last said. `installed` is none when this Mozaic is built from source, and `log` is where the helper writes what it does.
+  record standing {
+    installed: option<release>,
+    staged: option<release>,
+    left-alone: list<left-alone>,
+    kept: list<kept>,
+    last: option<outcome>,
+    log: string,
+  }
+
+  /// Mozaic looked for a new version, with when as you would say it, such as 1 January at 14:32, and the sentence when it couldn't.
+  record looked {
+    at: string,
+    problem: option<string>,
+  }
+
+  /// You asked to install `version` once Claude is quiet.
+  record quiet-wanted {
+    version: string,
+  }
+
+  /// Mozaic no longer waits for Claude to be quiet.
+  record quiet-ended {
+    why: why-ended,
+  }
+
+  /// The helper can't install `version` yet, and why, as a sentence.
+  record refused {
+    version: string,
+    sentence: string,
+  }
+
+  /// The outcome `id` is no longer news: you dismissed it or chose what to do next, or its minute of Updated is over.
+  record dismissed {
+    id: string,
+  }
+}
+
+interface folds {
+  use facts.{standing, looked, quiet-wanted, quiet-ended, refused, dismissed};
+}
+
+interface knowledge {
+  use facts.{standing, looked, refused};
+
+  /// What the updater knows: the last `standing`, when it last looked, the version it waits to install until Claude is quiet, why it can't install one, and the outcome that is no longer news.
+  record known {
+    standing: option<standing>,
+    looked: option<looked>,
+    waiting: option<string>,
+    refused: option<refused>,
+    dismissed: option<string>,
+  }
+}
+
+interface requests {
+  /// Looks for a new version now, and downloads it when there is one.
+  check-now: func() -> result<_, string>;
+  /// Looks again, and downloads the newest version even when it was left alone because it failed before or you went back from it.
+  try-again: func() -> result<_, string>;
+  /// Installs the downloaded version now. The window closes and opens again by itself.
+  restart-now: func() -> result<_, string>;
+  /// Installs the downloaded version once no Claude is in the middle of something.
+  when-quiet: func() -> result<_, string>;
+  /// Stops waiting for Claude to be quiet. The downloaded version stays ready.
+  stop-waiting: func() -> result<_, string>;
+  /// Returns to the kept version `id`, with its data as it was then. What you have now is put aside.
+  go-back: func(id: string) -> result<_, string>;
+  /// Deletes the kept version `id` and its data for good.
+  forget: func(id: string) -> result<_, string>;
+  /// Clears what the popover says about the outcome `id`.
+  dismiss: func(id: string) -> result<_, string>;
+}
+
+interface queries {
+  use mozaic:ui/section@0.1.0.{block, item};
+  use knowledge.{known};
+
+  /// Everything `known` holds.
+  state: func() -> known;
+  /// What the button on the top rail says: Update ready, Update waiting, Update failed, or Updated for a minute after an update. Its text is empty when there is nothing to say, so the button stays and you can still look for a version or go back to one.
+  update-status: func() -> option<item>;
+  /// What the chip opens: what is ready, waiting, or went wrong, and the versions you can return to.
+  update: func() -> list<block>;
+}
+
+interface settings {
+  /// Which versions Mozaic offers you.
+  enum channel {
+    /// Only finished versions.
+    stable,
+    /// Release candidates as well, to try a version before it is finished.
+    prerelease,
+  }
+
+  record settings {
+    /// Asks GitHub every 6 hours and downloads a new version in the background. Turning it off also throws away a downloaded version that isn't installed yet.
+    check: bool,
+    /// Which versions you get: stable, or prerelease to also get release candidates. Going back to stable throws away a downloaded release candidate.
+    channel: channel,
+  }
+}

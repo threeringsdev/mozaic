@@ -32,8 +32,8 @@ fn answers(helper: &Spawned, line: &Value) {
 fn status(staged: &str) -> Value {
     let release = |version: &str| json!({ "version": version, "page": format!("https://example.test/{version}") });
     json!({
-        "installed": release("0.2.0"), "staged": release(staged), "skipped": [], "kept": [],
-        "outcome": null, "step": null, "log": "/update.log",
+        "installed": release("0.2.0"), "staged": release(staged), "installsByItself": true,
+        "skipped": [], "kept": [], "outcome": null, "step": null, "log": "/update.log",
     })
 }
 
