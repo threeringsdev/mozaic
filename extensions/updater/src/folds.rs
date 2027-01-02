@@ -496,9 +496,14 @@ mod tests {
             ended("rollback-incomplete", None),
             json!({ "before": null, "after": null }),
         );
-        let failed = only(&after(standing(), last));
+        let failed = only(&after(standing(), last.clone()));
         assert_eq!(failed["title"], "Mozaic's last update was cut short");
         assert_eq!(failed["detail"], format!("What went wrong is in {LOG}."));
+        let ready = &blocks(&after(staged("0.2.1"), last))[1];
+        assert_eq!(
+            ready["detail"],
+            "Choose when to install it. You have 0.2.0."
+        );
     }
 
     #[test]
@@ -549,6 +554,18 @@ mod tests {
         assert_eq!(
             titles(&newer),
             ["Mozaic 0.2.2 is ready", "You went back to Mozaic 0.2.0"]
+        );
+    }
+
+    #[test]
+    fn returning_to_the_newer_version_offers_nothing_to_try_again() {
+        let installed = with(standing(), json!({ "installed": release("0.2.1") }));
+        let returned = with(went_back(), json!({ "before": "0.2.0", "after": "0.2.1" }));
+        let folded = after(installed, returned);
+        assert_eq!(titles(&folded), ["You have Mozaic 0.2.1"]);
+        assert_eq!(
+            only(&folded)["action"]["request"],
+            "mozaic:updater/check-now"
         );
     }
 

@@ -13,7 +13,7 @@ pub const ANOTHER_STARTED: &str = "Another Mozaic started on this data.";
 
 #[derive(Clone, Copy)]
 pub enum Goal<'a> {
-    Version(&'a Version),
+    Version(&'a Version, &'a str),
     AnyAnswer,
 }
 
@@ -85,7 +85,7 @@ fn is_met(world: &World, goal: Goal) -> anyhow::Result<bool> {
     let said = daemon::says(world);
     Ok(match goal {
         Goal::AnyAnswer => said != Said::Nothing,
-        Goal::Version(version) => {
+        Goal::Version(version, _) => {
             said.is(version)
                 && daemon::holder(world)?.is_some_and(|holder| holder.origin == Origin::ThisApp)
         }
@@ -95,10 +95,10 @@ fn is_met(world: &World, goal: Goal) -> anyhow::Result<bool> {
 impl Goal<'_> {
     fn missed(self, what: &str) -> Problem {
         let which = match self {
-            Goal::Version(_) => "new",
-            Goal::AnyAnswer => "old",
+            Goal::Version(_, name) => name,
+            Goal::AnyAnswer => "The old version",
         };
-        Problem::other(format!("The {which} version {what}."))
+        Problem::other(format!("{which} {what}."))
     }
 
     fn without_our_own(self, holder: Option<Origin>) -> Then {
@@ -106,7 +106,7 @@ impl Goal<'_> {
             (None, _) => Then::Start,
             (Some(Origin::ThisApp), _) => Then::Wait,
             (Some(_), Goal::AnyAnswer) => Then::Done,
-            (Some(_), Goal::Version(_)) => Then::Fail,
+            (Some(_), Goal::Version(..)) => Then::Fail,
         }
     }
 }
@@ -145,7 +145,7 @@ mod tests {
             (Some(Origin::AnotherApp), Then::Fail, Then::Done),
             (Some(Origin::Elsewhere), Then::Fail, Then::Done),
         ] {
-            let found = Goal::Version(&version).without_our_own(holder);
+            let found = Goal::Version(&version, "The new version").without_our_own(holder);
             assert_eq!(found, new, "{holder:?}");
             assert_eq!(Goal::AnyAnswer.without_our_own(holder), old, "{holder:?}");
         }

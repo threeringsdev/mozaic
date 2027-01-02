@@ -640,8 +640,7 @@ struct EndedAfter(u32);
 
 impl Drop for EndedAfter {
     fn drop(&mut self) {
-        let named = format!("^/bin/sleep {}$", self.0);
-        let _ = Command::new("pkill").args(["-f", &named]).status();
+        let _ = Command::new("kill").arg(self.0.to_string()).status();
     }
 }
 
@@ -651,8 +650,9 @@ fn a_process_in_its_own_session_outlives_its_extension() {
     let rig = Rig::new(accept_all());
     let held = unique_seconds() + 4;
     let detached = held + 10_000;
-    let _ended = EndedAfter(detached);
     rig.start_block(&format!("detach {detached}"));
+    let pid = payload(&rig.wait_for("echoed"))["text"].clone();
+    let _ended = EndedAfter(pid.as_str().unwrap().parse().unwrap());
     rig.start_block(&format!("hold {held}"));
     wait_until("detached process", || sleeping(detached));
     wait_until("held process", || sleeping(held));

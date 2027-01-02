@@ -1025,6 +1025,25 @@ mod tests {
     }
 
     #[test]
+    fn a_log_that_wants_quiet_waits_for_nothing_while_the_helper_is_silent() {
+        let known = in_a_log("0.2.1", standing(Some("0.2.1")));
+        let mut deciding = Deciding::new(known, SETTINGS, true);
+        deciding.hear(Happened::Started);
+        assert_eq!(deciding.hear(Happened::Stands(Err(other()))), []);
+    }
+
+    #[test]
+    fn after_a_restart_in_the_middle_of_a_run_it_tries_only_once_the_run_is_over() {
+        let now = standing(Some("0.2.1"));
+        let mut deciding = Deciding::new(in_a_log("0.2.1", now.clone()), SETTINGS, true);
+        deciding.hear(Happened::Started);
+        deciding.hear(mid_run(now.clone()));
+        assert_eq!(ticks(&mut deciding), [Do::Run(Run::Status)]);
+        deciding.hear(stands(now));
+        assert_eq!(ticks(&mut deciding), [Do::Run(quietly("0.2.1"))]);
+    }
+
+    #[test]
     fn an_old_wish_for_quiet_doesnt_install_a_later_version() {
         let known = in_a_log("0.2.1", standing(Some("0.2.1")));
         let mut deciding = Deciding::new(known, SETTINGS, true);
@@ -1149,6 +1168,17 @@ mod tests {
         assert_eq!(
             deciding.hear(asks(Asked::RestartNow)),
             [says(Err("Mozaic is already updating."))]
+        );
+    }
+
+    #[test]
+    fn when_quiet_after_a_restart_that_began_doesnt_try_again() {
+        let mut deciding = standing_with(standing(Some("0.2.1")));
+        deciding.hear(asks(Asked::RestartNow));
+        deciding.hear(Happened::Ended(now("0.2.1"), Ok(())));
+        assert_eq!(
+            deciding.hear(asks(Asked::WhenQuiet)),
+            [wants_quiet("0.2.1"), says(Ok(()))]
         );
     }
 
@@ -1281,6 +1311,23 @@ mod tests {
         deciding.hear(Happened::Ended(Run::Discard, Err(updating())));
         deciding.hear(Happened::Settings(SETTINGS));
         assert_eq!(deciding.hear(Happened::Passed(Timer::Discard)), []);
+
+        deciding.hear(Happened::Settings(CHECK_OFF));
+        deciding.hear(Happened::Ended(Run::Discard, Err(updating())));
+        deciding.hear(asks(Asked::CheckNow));
+        assert_eq!(deciding.hear(Happened::Passed(Timer::Discard)), []);
+    }
+
+    #[test]
+    fn a_candidate_that_cant_be_thrown_away_yet_waits_for_the_timer() {
+        let candidate = standing(Some("0.3.0-rc.1"));
+        let mut deciding = standing_with(candidate.clone());
+        deciding.hear(Happened::Ended(Run::Discard, Err(updating())));
+        assert_eq!(deciding.hear(stands(candidate)), []);
+        assert_eq!(
+            deciding.hear(Happened::Passed(Timer::Discard)),
+            [Do::Run(Run::Discard)]
+        );
     }
 
     #[test]

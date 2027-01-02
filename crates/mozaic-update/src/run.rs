@@ -205,9 +205,9 @@ impl Running {
     pub fn start_new(&mut self) -> anyhow::Result<()> {
         self.daemon_lock = None;
         let (world, earlier) = (self.world.clone(), self.update.daemon);
-        let to = self.update.to.clone();
+        let (to, name) = (self.update.to.clone(), self.update.name_of_new());
         let mut until_now = self.update.only_turned_away;
-        let answers = start_and_wait(&world, Goal::Version(&to), earlier, |event| {
+        let answers = start_and_wait(&world, Goal::Version(&to, &name), earlier, |event| {
             match event {
                 Event::MayTouchData => {
                     until_now = self.update.only_turned_away;
@@ -241,7 +241,8 @@ impl Running {
             }
             if Instant::now() >= deadline {
                 self.world.log(&format!("mozaic health says: {said}"));
-                return Err(Problem::other("The new version couldn't write its data.").into());
+                let name = self.update.name_of_new();
+                return Err(Problem::other(format!("{name} couldn't write its data.")).into());
             }
             std::thread::sleep(self.world.limits.looks);
         }

@@ -1,6 +1,16 @@
+use semver::Version;
+
 use crate::mozaic_updater::{
     Dismissed, Ending, Known, Looked, Outcome, QuietWanted, Refused, Standing,
 };
+
+pub fn is_higher(version: &str, than: &str) -> bool {
+    let parsed = |version: &str| version.parse::<Version>().ok();
+    match (parsed(version), parsed(than)) {
+        (Some(version), Some(than)) => version.cmp_precedence(&than).is_gt(),
+        _ => false,
+    }
+}
 
 impl Standing {
     pub fn staged_version(&self) -> Option<&str> {

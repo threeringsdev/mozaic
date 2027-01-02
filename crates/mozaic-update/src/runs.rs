@@ -102,6 +102,15 @@ pub struct Update {
     pub leaves_data: bool,
 }
 
+impl Update {
+    pub fn name_of_new(&self) -> String {
+        match self.source {
+            Source::Staged => "The new version".to_owned(),
+            Source::Kept { .. } => format!("Mozaic {}", self.to),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Ending {

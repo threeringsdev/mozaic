@@ -632,7 +632,10 @@ fn a_rollback_of_a_go_back_that_is_cut_off_ends_as_it_was() {
         let back = GoBack::with(step, older_one_failing);
         let outcome = back.goes_on();
         back.is_as_it_was(&outcome, "rolled-back", step);
-        assert_eq!(outcome["why"], STOPPED, "{step}");
+        assert_eq!(
+            outcome["why"], "Mozaic 0.2.0 stopped before it answered.",
+            "{step}"
+        );
         assert!(back.cut.place.data() == back.cut.data, "{step}");
         assert_eq!(back.cut.place.kept(), ["0.2.0-0"], "{step}");
     }

@@ -2,9 +2,9 @@ use mozaic_ui::{
     Action, Banner, Block, EmptyState, Grouping, Item, ListEntry, Listing, Row, SectionHeading,
     Tone,
 };
-use semver::Version;
 use serde_json::json;
 
+use crate::knowing::is_higher;
 use crate::mozaic_updater::{
     AboutKept, Ending, Kept, Known, Maker, Outcome, Release, Run, Standing, Why,
 };
@@ -202,10 +202,9 @@ fn refused(version: &str, sentence: &str) -> Shown {
 }
 
 fn ready(standing: &Standing, staged: &Release, installed: &Release) -> Shown {
-    let left_to_you = standing
-        .last
-        .as_ref()
-        .is_some_and(|last| last.has_failed() && is_about_staged(standing, last));
+    let left_to_you = standing.last.as_ref().is_some_and(|last| {
+        last.has_failed() && (last.after.is_none() || is_about_staged(standing, last))
+    });
     let installs = match left_to_you {
         true => "Choose when to install it.",
         false => {
@@ -249,7 +248,7 @@ fn staged(known: &Known, standing: &Standing, installed: &Release) -> Option<Sho
 
 fn went_back(standing: &Standing, last: &Outcome) -> Option<Shown> {
     let (left, now) = (last.before.as_ref()?, last.after.as_ref()?);
-    if standing.staged_version() == Some(left) {
+    if standing.staged_version() == Some(left) || !is_higher(left, now) {
         return None;
     }
     Some(Shown {
@@ -286,17 +285,6 @@ fn succeeded(known: &Known, standing: &Standing, installed: &Release) -> Option<
         Ending::WentBack => went_back(standing, last),
         Ending::Applied => Some(updated(known, last, installed)),
         _ => None,
-    }
-}
-
-fn parsed(version: &str) -> Option<Version> {
-    version.parse().ok()
-}
-
-fn is_higher(version: &str, than: &str) -> bool {
-    match (parsed(version), parsed(than)) {
-        (Some(version), Some(than)) => version.cmp_precedence(&than).is_gt(),
-        _ => false,
     }
 }
 

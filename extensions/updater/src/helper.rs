@@ -4,6 +4,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::deciding::{Kind, Now, Refusal, Run};
+use crate::knowing::is_higher;
 use crate::mozaic_updater::{AboutKept, Channel, Kept, LeftAlone, Outcome, Release, Standing};
 
 const PROGRAM: &str = "mozaic-update";
@@ -196,11 +197,12 @@ fn refusal(said: &str) -> Refusal {
 
 pub fn stands(said: &str) -> Result<Now, Refusal> {
     let status: Status = serde_json::from_str(said).map_err(|_| refusal(said))?;
+    let is_newer = |staged: &Release| is_higher(&staged.version, &status.installed.version);
     Ok(Now {
         unfinished: status.step.is_some(),
         standing: Standing {
+            staged: status.staged.filter(is_newer),
             installed: Some(status.installed),
-            staged: status.staged,
             left_alone: status.skipped.into_iter().filter_map(left_alone).collect(),
             kept: status.kept.into_iter().map(put_aside).collect(),
             last: status.outcome.and_then(last),
@@ -338,6 +340,16 @@ mod tests {
                 ..Default::default()
             }
         );
+    }
+
+    #[test]
+    fn a_staged_version_counts_only_while_it_is_newer_than_the_installed_one() {
+        for (installed, counts) in [("0.2.1", true), ("0.2.2", false), ("0.3.0", false)] {
+            let mut by_hand = said();
+            by_hand["installed"] = json!(release(installed));
+            let staged = stands(&by_hand.to_string()).unwrap().standing.staged;
+            assert_eq!(staged.is_some(), counts, "{installed}");
+        }
     }
 
     #[test]

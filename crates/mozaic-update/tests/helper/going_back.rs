@@ -184,10 +184,7 @@ fn a_go_back_whose_version_doesnt_start_changes_nothing() {
     );
     let outcome = updated.goes_back();
     assert_eq!(outcome["kind"], "rolled-back", "{}", place.log());
-    assert_eq!(
-        outcome["why"],
-        "The new version stopped before it answered."
-    );
+    assert_eq!(outcome["why"], "Mozaic 0.2.0 stopped before it answered.");
     updated.is_as_it_was();
     assert!(files_in(&place.kept_folder(BEFORE)) == kept);
     assert_eq!(place.daemon_says().as_deref(), Some("0.2.1"));
