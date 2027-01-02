@@ -1059,9 +1059,14 @@ fn notes(root: &Path, name: &str) -> PathBuf {
 }
 
 fn bumped(root: &Path, folder: &Path) -> String {
+    bumped_to(root, folder, &[])
+}
+
+fn bumped_to(root: &Path, folder: &Path, to: &[&str]) -> String {
     let output = mozaic_command(root)
         .args(["ext", "bump"])
         .arg(folder)
+        .args(to)
         .env("HOME", root.join("home"))
         .output()
         .unwrap();
@@ -1172,6 +1177,118 @@ fn bump_keeps_the_old_shape_in_history_and_stubs_its_upcasters_before_or_after_t
     assert!(said.contains("Added note_taken_0_1_0"), "{said}");
     assert!(read(&before.join("wit/notes.wit")).contains("@0.2.0;"));
     assert!(read(&before.join("src/folds.rs")).contains(stub));
+}
+
+#[test]
+fn bump_makes_a_patch_when_you_only_add_and_raises_it_when_that_stops_being_so() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let read = |path: &Path| std::fs::read_to_string(path).unwrap();
+    let with = |version: &str, field: &str| {
+        NOTES_0_1_0
+            .replace("@0.1.0;", &format!("@{version};"))
+            .replace(
+                "    text: string,\n",
+                &format!("    text: string,\n    {field},\n"),
+            )
+    };
+    let stub = "    fn note_taken_0_1_0(old: v0_1_0::NoteTaken) -> NoteTaken {\n        NoteTaken {\n            text: old.text,\n            pinned: None,\n        }\n    }\n";
+    for (name, patch, raise, raised) in [
+        ("chosen", vec![], vec![], "0.2.0"),
+        (
+            "named",
+            vec!["--to", "0.1.4"],
+            vec!["--to", "0.5.0"],
+            "0.5.0",
+        ),
+    ] {
+        let folder = notes(root, name);
+        let wit = folder.join("wit/notes.wit");
+        let version = patch.get(1).copied().unwrap_or("0.1.1");
+        written(&wit, &with("0.1.0", "pinned: option<bool>"));
+        let said = bumped_to(root, &folder, &patch);
+        assert!(
+            said.starts_with(&format!(
+                "Bumped me:notes to {version}; wit/history/notes@0.1.0.wit keeps 0.1.0.\nIt's a patch: nothing that was there changed, so extensions that use it keep loading.\nAdded note_taken_0_1_0 to src/folds.rs"
+            )),
+            "{said}"
+        );
+        assert_eq!(read(&wit), with(version, "pinned: option<bool>"));
+        assert_eq!(
+            read(&folder.join("wit/history/notes@0.1.0.wit")),
+            NOTES_0_1_0
+        );
+        assert!(read(&folder.join("src/folds.rs")).contains(stub));
+        assert!(bumped(root, &folder).contains(&format!("is already at {version}")));
+
+        written(&wit, &with(version, "pinned: bool"));
+        let said = bumped_to(root, &folder, &raise);
+        assert!(
+            said.starts_with(&format!(
+                "Raised me:notes from {version} to {raised}: me:notes/note-taken changed since your last commit."
+            )),
+            "{said}"
+        );
+        assert_eq!(read(&wit), with(raised, "pinned: bool"));
+        let kept: Vec<_> = std::fs::read_dir(folder.join("wit/history"))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        assert_eq!(kept, ["notes@0.1.0.wit"]);
+        assert!(bumped(root, &folder).contains(&format!("is already at {raised}")));
+    }
+}
+
+#[test]
+fn a_patch_written_by_hand_is_raised_with_its_history_and_stubs() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let folder = notes(root, "by-hand");
+    let wit = folder.join("wit/notes.wit");
+    let broken = NOTES_0_1_0.replace(
+        "    text: string,\n",
+        "    text: string,\n    pinned: bool,\n",
+    );
+    written(&wit, &broken.replace("@0.1.0;", "@0.1.1;"));
+    let said = bumped(root, &folder);
+    assert!(
+        said.starts_with("Raised me:notes from 0.1.1 to 0.2.0"),
+        "{said}"
+    );
+    assert!(said.contains("Added note_taken_0_1_0"), "{said}");
+    assert_eq!(
+        std::fs::read_to_string(folder.join("wit/history/notes@0.1.0.wit")).unwrap(),
+        NOTES_0_1_0
+    );
+
+    let folder = notes(root, "by-hand-too-low");
+    written(
+        &folder.join("wit/notes.wit"),
+        &broken.replace("@0.1.0;", "@0.1.1;"),
+    );
+    let said = bumped_to(root, &folder, &["--to", "0.1.5"]);
+    assert!(
+        said.starts_with(
+            "Raised me:notes from 0.1.1 to 0.1.5: me:notes/note-taken changed since your last commit.\nme:notes/note-taken changed, so this needs 0.2.0, not 0.1.5"
+        ),
+        "{said}"
+    );
+
+    let gone = "package me:notes@0.1.1;\n\ninterface facts {\n}\n";
+    let folder = notes(root, "gone");
+    written(&folder.join("wit/notes.wit"), gone);
+    let output = mozaic_command(root)
+        .args(["ext", "bump"])
+        .arg(&folder)
+        .env("HOME", root.join("home"))
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert_eq!(
+        std::fs::read_to_string(folder.join("wit/notes.wit")).unwrap(),
+        gone
+    );
+    assert!(!folder.join("wit/history").exists());
 }
 
 fn new_extension(config: &Path, args: &[&str]) -> Output {
