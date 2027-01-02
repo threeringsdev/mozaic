@@ -29,6 +29,26 @@ MOZAIC_PUSH_CHECKS=ci git push origin HEAD:release-try/<name>
 
 It builds version `0.0.0-try.<run number>`, signs it without a certificate but with the hardened runtime a release has, and starts its daemon. It uses no secrets and makes no release. Once the workflow is on `main` you can also start a try with **Run workflow** on the Actions page. Delete the branch when you are done.
 
+## Go back to an earlier version
+
+`mozaic-update`, the helper inside the app, keeps the version an update replaced, with its data as it was then. Every release's notes have the command to go back to it, which also works when Mozaic doesn't open:
+
+```sh
+helper=/Applications/Mozaic.app/Contents/Resources/sdk/target/release/mozaic-update
+$helper go-back
+```
+
+It asks first, then restarts Mozaic in the earlier version. The version you leave is put aside with its conversations, workspaces, and settings, and isn't installed again by itself. What extensions keep in their own folders, and the files in your projects, stay as they are.
+
+`$helper status` lists everything that is kept, each with its `id`. To return to a version you put aside, or to delete one for good:
+
+```sh
+$helper go-back <id>
+$helper forget <id>
+```
+
+The next update replaces what the last one kept. It never deletes what a go-back put aside: only `forget` does. What happened is in `~/Library/Logs/Mozaic/update.log`. A version you replaced by dragging in a new app isn't kept.
+
 ## The secrets
 
 Releases need five secrets, all in the repository's `release` environment. Only a tag that starts with `v` can use that environment, and each run that does waits for approval. Set them from a normal terminal, not through an agent. Each command reads its value from a file or asks for it, so none ends up in your shell's history.

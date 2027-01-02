@@ -1,12 +1,12 @@
 use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{Read, Write};
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
-use mozaic_update::{Interruption, PROGRAMS};
+use mozaic_update::{Folders, Interruption, PROGRAMS};
 use serde_json::{Value, json};
 
 use crate::common::{Place, app, clone, names_in, said, until};
@@ -43,6 +43,46 @@ impl Place {
         place.release(version);
         place.fetch().is(Some(version), Some(version));
         place
+    }
+
+    pub fn updated() -> Self {
+        let mut place = Place::with("0.2.1");
+        place.note_reopening();
+        place.fill();
+        place.keeps("0.2.0-0", "update", "0.2.0");
+        place.goes_on_after_the_update();
+        place
+    }
+
+    pub fn goes_on_after_the_update(&mut self) {
+        self.release("0.2.1");
+        self.adds("since the update");
+        self.world.fixed_time = Some(100);
+    }
+
+    pub fn keeps(&self, id: &str, made_by: &str, version: &str) {
+        let kept = self.kept_folder(id);
+        clone(&app(version), &kept.join("Mozaic.app"));
+        for (name, bytes) in self.data() {
+            fs::write(kept.join(name), bytes).unwrap();
+        }
+        let about = json!({
+            "format": 1, "madeBy": made_by, "version": version, "bytes": 1, "at": 0,
+        });
+        self.write(&format!("kept/{id}/kept.json"), &about.to_string());
+    }
+
+    pub fn log_file(&self) -> u64 {
+        let log = self.world.folders.data.join("log.sqlite");
+        fs::metadata(log).unwrap().ino()
+    }
+
+    pub fn adds(&self, line: &str) {
+        let Folders { data, config, .. } = &self.world.folders;
+        for file in ["log.sqlite", "log.sqlite-wal", "content.sqlite"] {
+            append(&data.join(file), &format!("{line}\n"));
+        }
+        append(&config.join("settings.toml"), &format!("# {line}\n"));
     }
 
     fn note_reopening(&mut self) {
@@ -174,13 +214,22 @@ impl Place {
     }
 
     pub fn applies_while<T>(&mut self, happens: impl FnOnce(&Place) -> T) -> T {
+        self.runs_while(&["apply", "--now"], "0.2.1", happens)
+    }
+
+    pub fn runs_while<T>(
+        &mut self,
+        args: &[&str],
+        version: &str,
+        happens: impl FnOnce(&Place) -> T,
+    ) -> T {
         self.interrupted("quitting", libc::SIGSTOP);
-        let run = self.starting(&["apply", "--now"]).spawn().unwrap();
+        let run = self.starting(args).spawn().unwrap();
         until("the copy", || self.versions().join("helper").exists());
         let paused = self.paused();
         let happened = happens(self);
         paused.goes_on();
-        assert_eq!(said(run).json, json!({ "started": "0.2.1" }));
+        assert_eq!(said(run).json, json!({ "started": version }));
         happened
     }
 
@@ -319,6 +368,11 @@ pub fn files_in(folder: &Path) -> Files {
         }
     }
     files
+}
+
+fn append(file: &Path, text: &str) {
+    let mut file = File::options().append(true).open(file).unwrap();
+    file.write_all(text.as_bytes()).unwrap();
 }
 
 pub fn with_line(data: &Files, line: &str) -> Files {

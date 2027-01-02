@@ -9,9 +9,7 @@ use crate::processes::{is_running, started};
 use crate::runs::Started;
 use crate::world::World;
 
-const ANOTHER_STARTED: &str = "Another Mozaic started on this data.";
-const STOPPED: &str = "The new version stopped before it answered.";
-const TOOK_TOO_LONG: &str = "The new version didn't answer within 3 minutes.";
+pub const ANOTHER_STARTED: &str = "Another Mozaic started on this data.";
 
 #[derive(Clone, Copy)]
 pub enum Goal<'a> {
@@ -50,7 +48,7 @@ pub fn start_and_wait(
     let mut last_start: Option<Instant> = None;
     let mut saw_a_new_one = false;
     while !is_met(world, goal)? {
-        if own.was_turned_away()? {
+        if own.was_turned_away(goal)? {
             record(Event::TurnedAway)?;
             own = Own::Nothing;
         }
@@ -76,7 +74,7 @@ pub fn start_and_wait(
             }
         }
         if Instant::now() >= deadline {
-            return Err(Problem::other(TOOK_TOO_LONG).into());
+            return Err(goal.missed("didn't answer within 3 minutes").into());
         }
         std::thread::sleep(world.limits.looks);
     }
@@ -95,6 +93,14 @@ fn is_met(world: &World, goal: Goal) -> anyhow::Result<bool> {
 }
 
 impl Goal<'_> {
+    fn missed(self, what: &str) -> Problem {
+        let which = match self {
+            Goal::Version(_) => "new",
+            Goal::AnyAnswer => "old",
+        };
+        Problem::other(format!("The {which} version {what}."))
+    }
+
     fn without_our_own(self, holder: Option<Origin>) -> Then {
         match (holder, self) {
             (None, _) => Then::Start,
@@ -106,14 +112,14 @@ impl Goal<'_> {
 }
 
 impl Own {
-    fn was_turned_away(&mut self) -> anyhow::Result<bool> {
+    fn was_turned_away(&mut self, goal: Goal) -> anyhow::Result<bool> {
         let Own::Ours(daemon) = self else {
             return Ok(false);
         };
         match daemon.try_wait()? {
             None => Ok(false),
             Some(status) if status.code() == Some(ALREADY_RUNNING) => Ok(true),
-            Some(_) => Err(Problem::other(STOPPED).into()),
+            Some(_) => Err(goal.missed("stopped before it answered").into()),
         }
     }
 

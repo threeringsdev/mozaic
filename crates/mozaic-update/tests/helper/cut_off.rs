@@ -1,11 +1,12 @@
 use std::fs::{self, Permissions};
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
+use std::time::Duration;
 
 use serde_json::{Value, json};
 
 use crate::common::{Place, app, clone, names_in, sign, until};
-use crate::running::{Files, files_in, files_of, flagged, with_line};
+use crate::running::{Files, Running, files_in, files_of, flagged, with_line};
 
 const ANOTHER: &str = "Another Mozaic started on this data.";
 const CUT_OFF: &str = "It was cut off before anything changed.";
@@ -22,11 +23,15 @@ impl CutOff {
     }
 
     fn with(step: &str, prepare: impl FnOnce(&Place)) -> Self {
-        let mut place = Place::ready("0.2.1");
+        let place = Place::ready("0.2.1");
         prepare(&place);
+        Self::run(place, step, &["apply", "--now"])
+    }
+
+    fn run(mut place: Place, step: &str, args: &[&str]) -> Self {
         let data = place.data();
         place.interrupted(step, libc::SIGKILL);
-        let said = place.update(&["apply", "--now"]);
+        let said = place.update(args);
         assert!(said.code == Some(0) || step == "quitting", "{step}");
         place.is_cut_off();
         assert!(place.step().is_some(), "{step}: {}", place.log());
@@ -494,5 +499,301 @@ fn nothing_changes_when_nobody_can_tell_and_the_app_or_its_data_isnt_whole() {
         assert!(files_in(&place.versions().join("undo")) == undo, "{what}");
         assert!(!place.versions().join("outcome.json").exists());
         assert_eq!(place.next(), "resume");
+    }
+}
+
+struct GoBack {
+    cut: CutOff,
+    before: Files,
+}
+
+impl GoBack {
+    fn at(step: &str) -> Self {
+        Self::with(step, |_| {})
+    }
+
+    fn with(step: &str, prepare: impl FnOnce(&Place)) -> Self {
+        let place = Place::updated();
+        prepare(&place);
+        let kept = place.kept_folder("0.2.0-0");
+        let before = files_of(&kept, &kept);
+        let cut = CutOff::run(place, step, &["go-back"]);
+        GoBack { cut, before }
+    }
+
+    fn goes_on(&self) -> Value {
+        self.cut.resumes(&json!({ "started": "0.2.0" }))
+    }
+
+    fn went_back(&self, outcome: &Value, step: &str) {
+        let place = &self.cut.place;
+        assert_eq!(outcome["kind"], "went-back", "{step}: {}", place.log());
+        assert!(place.installed() == files_in(&app("0.2.0")), "{step}");
+        assert!(place.data() == self.before, "{step}");
+        assert_eq!(place.kept(), ["0.2.1-100"], "{step}");
+        self.has_put_aside(&self.cut.data, step);
+        let skipped = place.file("skipped.json");
+        assert_eq!(
+            skipped["versions"],
+            json!([{ "version": "0.2.1", "why": "went-back" }])
+        );
+    }
+
+    fn has_put_aside(&self, data: &Files, step: &str) {
+        let kept = self.cut.place.kept_folder("0.2.1-100");
+        assert!(files_of(&kept, &kept) == *data, "{step}");
+        let app_kept = files_in(&kept.join("Mozaic.app"));
+        assert!(app_kept == files_in(&app("0.2.1")), "{step}");
+    }
+
+    fn is_as_it_was(&self, outcome: &Value, kind: &str, step: &str) {
+        let place = &self.cut.place;
+        assert_eq!(outcome["kind"], kind, "{step}: {}", place.log());
+        assert!(place.installed() == files_in(&app("0.2.1")), "{step}");
+        assert_eq!(place.kept()[0], "0.2.0-0", "{step}");
+        let kept = place.kept_folder("0.2.0-0");
+        assert!(files_of(&kept, &kept) == self.before, "{step}");
+        let app_kept = files_in(&kept.join("Mozaic.app"));
+        assert!(app_kept == files_in(&app("0.2.0")), "{step}");
+        assert!(!place.versions().join("skipped.json").exists(), "{step}");
+    }
+
+    fn stop_the_daemon(&self) {
+        let place = &self.cut.place;
+        for (pid, _) in place.processes() {
+            place.signal(pid, libc::SIGKILL);
+        }
+        until("its end", || place.processes().is_empty());
+    }
+}
+
+#[test]
+fn a_go_back_cut_off_before_the_exchange_changed_nothing() {
+    for step in [
+        "quitting",
+        "before backing-up",
+        "before swapping",
+        "swapping",
+    ] {
+        let back = GoBack::at(step);
+        let outcome = back.cut.is_finished();
+        assert_eq!(outcome["why"], CUT_OFF);
+        back.is_as_it_was(&outcome, "not-applied", step);
+        assert!(back.cut.place.data() == back.cut.data, "{step}");
+        assert_eq!(back.cut.place.daemons_started("0.2.0"), 0);
+    }
+}
+
+#[test]
+fn a_go_back_cut_off_after_the_exchange_goes_on() {
+    for step in [
+        "exchanged",
+        "unstaged",
+        "saved again",
+        "emptied",
+        "data in place",
+        "before starting",
+        "starting",
+        "spawned",
+        "recorded",
+    ] {
+        let back = GoBack::at(step);
+        back.went_back(&back.goes_on(), step);
+    }
+}
+
+#[test]
+fn a_go_back_cut_off_after_the_older_version_answered_succeeded() {
+    for step in ["answered", "kept", "forgotten", "told"] {
+        let back = GoBack::at(step);
+        back.went_back(&back.cut.is_finished(), step);
+    }
+}
+
+fn older_one_failing(place: &Place) {
+    place.acts(
+        "0.2.0",
+        &json!({ "mozaicd": { "adds": "old", "exits": 1 } }),
+    );
+}
+
+#[test]
+fn a_rollback_of_a_go_back_that_is_cut_off_ends_as_it_was() {
+    for step in [
+        "before rolling-back",
+        "rolling-back",
+        "data back",
+        "before restored",
+        "restored",
+        "old one answers",
+        "app kept again",
+        "told",
+    ] {
+        let back = GoBack::with(step, older_one_failing);
+        let outcome = back.goes_on();
+        back.is_as_it_was(&outcome, "rolled-back", step);
+        assert_eq!(outcome["why"], STOPPED, "{step}");
+        assert!(back.cut.place.data() == back.cut.data, "{step}");
+        assert_eq!(back.cut.place.kept(), ["0.2.0-0"], "{step}");
+    }
+}
+
+#[test]
+fn a_rollback_of_a_go_back_that_fails_and_is_cut_off_still_says_where_the_data_is() {
+    for step in ["restored", "app kept again", "put aside", "told"] {
+        let back = GoBack::with(step, |place| {
+            older_one_failing(place);
+            place.acts("0.2.1", &json!({ "mozaicd": { "exits": 1 } }));
+        });
+        let outcome = back.goes_on();
+        back.is_as_it_was(&outcome, "rollback-incomplete", step);
+        assert_eq!(outcome["kept"], "0.2.1-100", "{step}");
+        let aside = back.cut.place.kept_folder("0.2.1-100");
+        assert!(files_of(&aside, &aside) == back.cut.data, "{step}");
+        assert!(back.cut.place.data() == back.cut.data, "{step}");
+    }
+}
+
+#[test]
+fn what_was_recorded_after_the_cut_is_put_aside_with_the_rest() {
+    for step in ["exchanged", "unstaged", "saved again"] {
+        let back = GoBack::at(step);
+        let place = &back.cut.place;
+        place.adds("after the cut");
+        fs::remove_file(place.world.folders.data.join("content.sqlite-shm")).unwrap();
+        let data = place.data();
+        let outcome = back.goes_on();
+        assert_eq!(outcome["kind"], "went-back", "{step}: {}", place.log());
+        assert!(place.data() == back.before, "{step}");
+        back.has_put_aside(&data, step);
+    }
+}
+
+fn taken_by_a_checkout(place: &Place, has_the_lock: bool) -> Running {
+    place.acts("checkout", &json!({ "mozaicd": { "adds": "theirs" } }));
+    let theirs = place.checkout_has_the_data();
+    if !has_the_lock {
+        fs::remove_file(place.world.folders.data.join("daemon.lock")).unwrap();
+    }
+    theirs
+}
+
+#[test]
+fn data_another_mozaic_took_before_it_was_replaced_stays_its_own() {
+    for has_the_lock in [true, false] {
+        let back = GoBack::at("exchanged");
+        let place = &back.cut.place;
+        let mut theirs = taken_by_a_checkout(place, has_the_lock);
+        let opened = place.log_file();
+        let outcome = back.goes_on();
+        assert_eq!(outcome["why"], ANOTHER, "{}", place.log());
+        back.is_as_it_was(&outcome, "rolled-back", "exchanged");
+        assert!(theirs.is_running());
+        assert!(place.data() == with_line(&back.cut.data, "theirs"));
+        assert_eq!(place.log_file(), opened);
+    }
+}
+
+#[test]
+fn a_daemon_you_started_on_the_newer_data_after_the_cut_loses_nothing() {
+    let back = GoBack::with("exchanged", |place| {
+        place.acts("0.2.0", &json!({ "mozaicd": { "adds": "yours" } }));
+    });
+    let place = &back.cut.place;
+    let mut yours = place.daemon();
+    let outcome = back.goes_on();
+    back.is_as_it_was(&outcome, "rolled-back", "exchanged");
+    assert!(yours.is_running());
+    assert!(place.data() == with_line(&back.cut.data, "yours"));
+}
+
+#[test]
+fn another_mozaic_that_took_data_cut_off_while_it_was_replaced_keeps_it() {
+    for has_the_lock in [true, false] {
+        let back = GoBack::at("emptied");
+        let place = &back.cut.place;
+        let mut theirs = taken_by_a_checkout(place, has_the_lock);
+        let (found, opened) = (place.data(), place.log_file());
+        let outcome = back.goes_on();
+        assert_eq!(outcome["kind"], "rollback-incomplete", "{}", place.log());
+        assert_eq!(place.log_file(), opened);
+        assert_eq!(outcome["kept"], "0.2.1-100");
+        assert!(theirs.is_running());
+        assert!(place.data() == found);
+        back.has_put_aside(&back.cut.data, "emptied");
+    }
+}
+
+#[test]
+fn the_newer_data_comes_back_when_you_installed_another_app_after_the_cut() {
+    for step in ["emptied", "data in place"] {
+        let back = GoBack::at(step);
+        let place = &back.cut.place;
+        place.install("0.2.2");
+        let outcome = back.goes_on();
+        assert_eq!(outcome["kind"], "rolled-back", "{step}: {}", place.log());
+        assert!(place.data() == back.cut.data, "{step}");
+        assert!(place.installed() == files_in(&app("0.2.1")), "{step}");
+    }
+}
+
+#[test]
+fn a_go_back_is_finished_after_its_older_daemon_has_gone() {
+    let back = GoBack::at("recorded");
+    back.stop_the_daemon();
+    back.went_back(&back.goes_on(), "recorded");
+}
+
+#[test]
+fn a_go_back_whose_file_cant_be_read_changes_nothing_and_keeps_what_was_saved() {
+    for (step, kept) in [
+        ("before starting", json!("../kept/0.2.0-0")),
+        ("before answered", json!("")),
+        ("before answered", Value::Null),
+    ] {
+        let back = GoBack::at(step);
+        let place = &back.cut.place;
+        let mut update = place.file("update.json");
+        update["kept"] = kept;
+        place.write("update.json", &update.to_string());
+        let outcome = back.cut.is_finished();
+        assert_eq!(outcome["kind"], "rollback-incomplete", "{}", place.log());
+        assert!(place.installed() == files_in(&app("0.2.0")));
+        assert!(place.data() == back.before);
+        back.has_put_aside(&back.cut.data, step);
+        assert!(place.kept().contains(&"0.2.0-0".to_owned()));
+    }
+}
+
+#[test]
+fn a_return_to_data_of_the_installed_version_is_finished_from_either_side_of_the_exchange() {
+    for (step, kind) in [
+        ("swapping", "went-back"),
+        ("exchanged", "went-back"),
+        ("data back", "rolled-back"),
+    ] {
+        let mut place = Place::updated();
+        place.keeps("0.2.1-50", "go-back", "0.2.1");
+        place.write("kept/0.2.1-50/log.sqlite", "put aside\n");
+        let kept = place.kept_folder("0.2.1-50");
+        let aside = files_in(&kept);
+        if kind == "rolled-back" {
+            place.new_daemon(&json!({ "says": "0.2.0" }));
+        }
+        place.world.limits.start = Duration::from_secs(2);
+        let cut = CutOff::run(place, step, &["go-back", "0.2.1-50"]);
+        let outcome = cut.goes_on();
+        let place = &cut.place;
+        assert_eq!(outcome["kind"], kind, "{step}: {}", place.log());
+        assert!(place.installed() == files_in(&app("0.2.1")), "{step}");
+        if kind == "rolled-back" {
+            assert!(place.data() == cut.data, "{step}");
+            assert!(files_in(&kept) == aside, "{step}");
+            continue;
+        }
+        assert_eq!(place.data()["log.sqlite"], b"put aside\n", "{step}");
+        assert!(!kept.exists(), "{step}");
+        let kept = place.kept_folder("0.2.1-100");
+        assert!(files_of(&kept, &kept) == cut.data, "{step}");
     }
 }

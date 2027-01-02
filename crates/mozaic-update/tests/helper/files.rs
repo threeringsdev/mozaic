@@ -244,4 +244,11 @@ fn status_says_the_step_of_a_run() {
         place.write("update.json", &text);
         assert_eq!(place.update(&["status"]).json["step"], Value::Null);
     }
+    let mut back = update.clone();
+    back["run"] = json!("go-back");
+    place.write("update.json", &back.to_string());
+    assert_eq!(place.update(&["status"]).json["step"], Value::Null);
+    back["kept"] = json!("0.1.0-0");
+    place.write("update.json", &with_more(back));
+    assert_eq!(place.update(&["status"]).json["step"], "swapping");
 }

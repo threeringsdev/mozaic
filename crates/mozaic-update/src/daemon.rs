@@ -181,7 +181,10 @@ pub fn take_lock(world: &World) -> anyhow::Result<Option<File>> {
         .open(&path)
         .with_context(|| format!("opening {}", path.display()))?;
     match file.try_lock() {
-        Ok(()) => Ok(Some(file)),
+        Ok(()) => {
+            let is_in_use = !holding(world, &socket(world))?.is_empty();
+            Ok((!is_in_use).then_some(file))
+        }
         Err(TryLockError::WouldBlock) => Ok(None),
         Err(TryLockError::Error(error)) => {
             Err(error).with_context(|| format!("locking {}", path.display()))

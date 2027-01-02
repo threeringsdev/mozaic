@@ -15,17 +15,17 @@ fn files_of(database: &str) -> [String; 3] {
     ["", "-wal", "-shm"].map(|ending| format!("{database}{ending}"))
 }
 
-pub fn are_there(world: &World) -> bool {
+pub fn are_in(folder: &Path) -> bool {
     DATABASES
         .iter()
-        .all(|database| world.folders.data.join(database).is_file())
+        .all(|database| folder.join(database).is_file())
 }
 
 pub fn save(world: &World, into: &Path) -> anyhow::Result<()> {
     let limit = Limit::starting_now(world);
-    for file in DATABASES.iter().flat_map(|database| files_of(database)) {
-        clone_if_there(&world.folders.data.join(&file), &into.join(&file), &limit)?;
-    }
+    empty(into)?;
+    state::remove(&into.join(SETTINGS))?;
+    clone_all(&world.folders.data, into, &limit)?;
     clone_if_there(&settings(world), &into.join(SETTINGS), &limit)
 }
 
@@ -33,18 +33,24 @@ pub fn put_in_place(world: &World, saved: &Path) -> anyhow::Result<()> {
     let limit = Limit::starting_now(world);
     let data = &world.folders.data;
     anyhow::ensure!(saved.is_dir(), "{} is missing", saved.display());
-    for file in DATABASES.iter().flat_map(|database| files_of(database)) {
-        state::remove(&data.join(file))?;
-    }
+    empty(data)?;
     world.reaches("emptied");
-    for file in DATABASES
-        .iter()
-        .flat_map(|database| files_of(database))
-        .rev()
-    {
-        clone_if_there(&saved.join(&file), &data.join(&file), &limit)?;
-    }
+    clone_all(saved, data, &limit)?;
     put_settings_in_place(world, saved)
+}
+
+fn files() -> impl DoubleEndedIterator<Item = String> {
+    DATABASES.iter().flat_map(|database| files_of(database))
+}
+
+fn empty(folder: &Path) -> anyhow::Result<()> {
+    files().try_for_each(|file| state::remove(&folder.join(file)))
+}
+
+fn clone_all(from: &Path, to: &Path, limit: &Limit) -> anyhow::Result<()> {
+    files()
+        .rev()
+        .try_for_each(|file| clone_if_there(&from.join(&file), &to.join(&file), limit))
 }
 
 fn put_settings_in_place(world: &World, saved: &Path) -> anyhow::Result<()> {

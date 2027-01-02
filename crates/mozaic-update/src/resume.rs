@@ -39,14 +39,15 @@ pub fn resume(world: &World) -> anyhow::Result<Resumed> {
     let mut running = taken_over(world, update)?;
     let has_new_app =
         checking::version_of(&running.world.app).is_ok_and(|found| found == running.update.to);
-    match left_to_do(running.update.step, has_new_app) {
+    let was_exchanged = has_new_app || running.update.replaces_data;
+    match left_to_do(running.update.step, was_exchanged) {
         Left::Nothing => {
             runs::remove_undo(world)?;
             let why = Some(CUT_OFF.to_owned());
             runs::finish(world, &running.update, Ending::NotApplied, why, None)?;
         }
         Left::OnlyToSayItSucceeded => {
-            running.applied()?;
+            running.succeeded()?;
             running.end(Ok(()));
         }
         left => return Ok(Resumed::GoesOn(Box::new(running), Unfinished(left))),
@@ -68,9 +69,9 @@ fn taken_over(world: &World, update: Update) -> anyhow::Result<Running> {
     })
 }
 
-fn left_to_do(step: Step, has_new_app: bool) -> Left {
+fn left_to_do(step: Step, was_exchanged: bool) -> Left {
     match step {
-        Step::Swapping if has_new_app => Left::TheSwap,
+        Step::Swapping if was_exchanged => Left::TheSwap,
         Step::Quitting | Step::BackingUp | Step::Swapping => Left::Nothing,
         Step::Starting => Left::TheStart,
         Step::Answered => Left::OnlyToSayItSucceeded,
@@ -134,7 +135,7 @@ fn leave_as_it_is(world: &World) -> anyhow::Result<()> {
 fn is_whole(world: &World) -> bool {
     let checked = checking::version_of(&world.app)
         .and_then(|version| checking::check(world, &world.app, &version));
-    checked.is_ok() && databases::are_there(world)
+    checked.is_ok() && databases::are_in(&world.folders.data)
 }
 
 fn put_aside(world: &World) -> anyhow::Result<Option<String>> {
@@ -151,8 +152,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn what_is_left_to_do_follows_from_the_step_and_the_app_in_place() {
-        for (step, with_the_old_app, with_the_new_app) in [
+    fn what_is_left_to_do_follows_from_the_step_and_whether_the_apps_were_exchanged() {
+        for (step, before, after) in [
             (Step::Quitting, Left::Nothing, Left::Nothing),
             (Step::BackingUp, Left::Nothing, Left::Nothing),
             (Step::Swapping, Left::Nothing, Left::TheSwap),
@@ -165,8 +166,8 @@ mod tests {
             (Step::RollingBack, Left::TheRollback, Left::TheRollback),
             (Step::Restored, Left::TheOldDaemon, Left::TheOldDaemon),
         ] {
-            assert_eq!(left_to_do(step, false), with_the_old_app, "{step:?}");
-            assert_eq!(left_to_do(step, true), with_the_new_app, "{step:?}");
+            assert_eq!(left_to_do(step, false), before, "{step:?}");
+            assert_eq!(left_to_do(step, true), after, "{step:?}");
         }
     }
 }

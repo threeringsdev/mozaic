@@ -3,16 +3,57 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Context;
 use semver::Version;
-use serde::{Deserialize, Serialize};
+use serde::de::Error;
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::json;
 
 use crate::state::{self, APP, Found, versions};
 use crate::world::World;
 
+const ABOUT: &str = "kept.json";
+
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Run {
     Apply,
+    GoBack,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(tag = "run", rename_all = "kebab-case")]
+pub enum Source {
+    #[serde(rename = "apply")]
+    Staged,
+    #[serde(rename = "go-back")]
+    Kept {
+        #[serde(deserialize_with = "plain_name")]
+        kept: String,
+    },
+}
+
+impl Source {
+    pub fn run(&self) -> Run {
+        match self {
+            Source::Staged => Run::Apply,
+            Source::Kept { .. } => Run::GoBack,
+        }
+    }
+
+    pub fn app(&self, world: &World) -> PathBuf {
+        match self {
+            Source::Staged => state::staged_app(world),
+            Source::Kept { kept } => kept_version(world, kept).join(APP),
+        }
+    }
+}
+
+fn plain_name<'de, D: Deserializer<'de>>(from: D) -> Result<String, D::Error> {
+    let name = String::deserialize(from)?;
+    if Path::new(&name).file_name() == Some(name.as_ref()) {
+        Ok(name)
+    } else {
+        Err(D::Error::custom(format!("`{name}` isn't a plain name")))
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
@@ -42,7 +83,8 @@ pub struct Started {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Update {
-    pub run: Run,
+    #[serde(flatten)]
+    pub source: Source,
     pub helper: String,
     pub app: PathBuf,
     pub from: Version,
@@ -54,6 +96,8 @@ pub struct Update {
     pub daemon: Option<Started>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
+    #[serde(default)]
+    pub replaces_data: bool,
     #[serde(default)]
     pub leaves_data: bool,
 }
@@ -88,6 +132,7 @@ pub struct Outcome {
 #[serde(rename_all = "kebab-case")]
 pub enum Maker {
     Update,
+    GoBack,
     RollbackIncomplete,
 }
 
@@ -121,6 +166,10 @@ fn kept_folder(world: &World) -> PathBuf {
     versions(world).join("kept")
 }
 
+pub fn kept_version(world: &World, id: &str) -> PathBuf {
+    kept_folder(world).join(id)
+}
+
 pub fn update(world: &World) -> Found<Update> {
     state::read(world, &update_file(world))
 }
@@ -137,7 +186,7 @@ pub fn kept(world: &World) -> Vec<PutAside> {
         .filter(|entry| entry.path().is_dir())
         .map(|entry| PutAside {
             id: entry.file_name().to_string_lossy().into_owned(),
-            kept: state::read(world, &entry.path().join("kept.json")).readable(),
+            kept: state::read(world, &entry.path().join(ABOUT)).readable(),
             folder: entry.path(),
         })
         .collect();
@@ -157,7 +206,7 @@ pub fn finish(
     kept: Option<String>,
 ) -> anyhow::Result<()> {
     let versions = Some((&update.from, &update.to));
-    tell(world, update.run, versions, kind, why, kept)?;
+    tell(world, update.source.run(), versions, kind, why, kept)?;
     world.reaches("told");
     state::remove(&update_file(world))
 }
@@ -228,11 +277,17 @@ pub fn last_put_aside(world: &World) -> Option<String> {
         .map(|(_, id)| id)
 }
 
+pub fn forget(world: &World, id: &str) -> anyhow::Result<()> {
+    let folder = kept_version(world, id);
+    state::remove(&folder.join(ABOUT))?;
+    state::remove(&folder)
+}
+
 pub fn forget_kept_by_updates(world: &World) -> anyhow::Result<()> {
     let by_an_update =
         |aside: &PutAside| matches!(&aside.kept, Some(kept) if kept.made_by == Maker::Update);
     for aside in kept(world).iter().filter(|aside| by_an_update(aside)) {
-        state::remove(&aside.folder)?;
+        forget(world, &aside.id)?;
     }
     Ok(())
 }
@@ -253,10 +308,10 @@ pub fn keep_undo(
         bytes: bytes_in(&undo)?,
         at,
     };
-    state::write(&undo.join("kept.json"), kept)?;
+    state::write(&undo.join(ABOUT), kept)?;
     let folder = kept_folder(world);
     state::make_yours(&folder)?;
-    fs::rename(&undo, folder.join(&id)).context("keeping the undo folder")?;
+    fs::rename(&undo, kept_version(world, &id)).context("keeping the undo folder")?;
     Ok(id)
 }
 

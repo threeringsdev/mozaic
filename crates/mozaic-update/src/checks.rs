@@ -8,35 +8,55 @@ use semver::Version;
 
 use crate::problem::Problem;
 use crate::releases::is_higher;
+use crate::runs::Source;
 use crate::state::versions;
 use crate::tools::enough_space;
 use crate::world::World;
-use crate::{checking, daemon, processes, quiet, state};
+use crate::{checking, daemon, going_back, processes, quiet, state};
+
+pub enum Wanted {
+    Staged { when_quiet: bool },
+    Kept(Option<String>),
+}
 
 pub struct Passed {
+    pub source: Source,
     pub from: Version,
     pub to: Version,
     pub has_window: bool,
 }
 
-pub fn check(world: &World, when_quiet: bool) -> anyhow::Result<Passed> {
+pub fn check(world: &World, wanted: &Wanted) -> anyhow::Result<Passed> {
     check_place(world)?;
     let from = checking::version_of(&world.app)?;
-    let to = state::staged(world)
-        .filter(|staged| is_higher(staged, &from))
-        .ok_or_else(|| Problem::other("There's no new version to install."))?;
+    let (source, to) = found(world, wanted, &from)?;
+    let when_quiet = matches!(wanted, Wanted::Staged { when_quiet: true });
     check_daemon(world, &from, when_quiet)?;
-    checking::check(world, &state::staged_app(world), &to)?;
+    checking::check(world, &source.app(world), &to)?;
     let windows = processes::windows(world)?;
     if windows.of_others {
         return Err(Problem::other("Someone else on this Mac has Mozaic open.").into());
     }
     enough_space(&versions(world), world.free_space)?;
     Ok(Passed {
+        source,
         from,
         to,
         has_window: !windows.yours.is_empty(),
     })
+}
+
+fn found(world: &World, wanted: &Wanted, from: &Version) -> Result<(Source, Version), Problem> {
+    match wanted {
+        Wanted::Staged { .. } => state::staged(world)
+            .filter(|staged| is_higher(staged, from))
+            .map(|staged| (Source::Staged, staged))
+            .ok_or_else(|| Problem::other("There's no new version to install.")),
+        Wanted::Kept(id) => {
+            let earlier = going_back::earlier(world, id.as_deref())?;
+            Ok((Source::Kept { kept: earlier.id }, earlier.version))
+        }
+    }
 }
 
 fn check_place(world: &World) -> Result<(), Problem> {
