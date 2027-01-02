@@ -16,6 +16,7 @@ not-tools = [
   "change-here",
   "change-with-claude",
   "check-building-tools",
+  "check-updates",
   "customize",
   "deploy",
   "deploy-asked",
@@ -43,6 +44,7 @@ not-tools = [
   "skip-reply",
   "start-feedback",
   "update",
+  "update-checks",
   "update-status",
 ]
 
@@ -97,6 +99,7 @@ upstream = ""
 core-changes = "copy"
 warm-builds = true
 days-before-a-nudge = 7
+check-for-updates = true
 catch-up = true
 catch-up-model = "sonnet"
 repair = true
@@ -301,8 +304,13 @@ order = 20
 
 [[setting-group]]
 title = "Keeping extensions current"
-settings = ["catch-up", "repair", "catch-up-model"]
+settings = ["check-for-updates", "catch-up", "repair", "catch-up-model"]
 order = 30
+
+[[setting-row]]
+settings = ["check-for-updates"]
+label = "Look for updates to extensions you added"
+doc = "Once a day, Mozaic asks GitHub, or wherever you added it from, whether each one has a newer version, and tells you on its page and in the list in Extensions. It never installs one by itself. When this is off, use Check for updates in Extensions."
 
 [[setting-row]]
 settings = ["catch-up"]
@@ -353,6 +361,11 @@ reason = "Adds someone's extension"
 request = "install-building-tools"
 level = "sends-out"
 reason = "Installs Rust on your Mac"
+
+[[risk]]
+request = "check-updates"
+level = "sends-out"
+reason = "Asks where your extensions came from about updates"
 
 [[risk]]
 request = "offer-upstream"

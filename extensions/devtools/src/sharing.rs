@@ -11,6 +11,7 @@ use crate::mozaic_devtools::{
     AddExtension, BuildExtension, BuildExtensionReply, PreviewExtension, PreviewExtensionReply,
 };
 use crate::tooling::{self, Doing};
+use crate::updating::{self, Updates};
 
 const CATALOG: &str = mozaic_catalog::PACKAGE;
 const COMPILES_NOTHING: &str = "It has nothing to compile";
@@ -221,7 +222,7 @@ pub async fn build(tools: Tools, routes: Routes, url: String, id: String) {
     }
 }
 
-pub async fn add(tools: Tools, routes: Routes, url: String, id: String) {
+pub async fn add(tools: Tools, routes: Routes, updates: Updates, url: String, id: String) {
     let route = routes.of(&url);
     let args = match adding(&url, route.as_ref()) {
         Ok(args) => args,
@@ -252,6 +253,7 @@ pub async fn add(tools: Tools, routes: Routes, url: String, id: String) {
         eprintln!("couldn't tell the catalog an extension was added: {reason}");
     }
     answer::<AddExtension>(&id, Ok(said));
+    updating::look(tools, updates).await;
 }
 
 #[cfg(test)]
