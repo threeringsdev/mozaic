@@ -125,8 +125,8 @@ jobs:
           restore-keys: extensions-${{ runner.os }}-
       - name: What the cache brought
         run: |
-          du -sh target/* target/*/* target/wasm32*/*/deps 2>/dev/null | sort -h | tail -40
-          ls target target/wasm32* 2>/dev/null
+          du -sh target/* target/*/* target/wasm32*/*/deps 2>/dev/null | sort -h | tail -40 || true
+          ls target target/build-* || true
       - name: Time the first build
         run: cargo build -p mozaicd --bin mozaic --timings 2>&1 | grep -v warning | tail -90
       - name: Time the extensions' build
