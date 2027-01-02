@@ -20,7 +20,7 @@ Pushing a tag such as `v0.2.0` to `threeringsdev/mozaic` makes a signed, notariz
 
 The **Build** job stops when an extension changed since the last stable release without the version it needs, and says what to do. Until there is a stable release it compares with nothing. It doesn't look at the shared files in `wit/`, such as `ui.wit`. What else it can't see is in [the extension guide](extensions/reference.md#changing-a-shape-versions-and-upcasters).
 
-When a run fails for a reason outside the repository, such as Apple's service being down, run its failed jobs again. If **Draft the release** is the one that failed, first delete the draft it may have left. When something has to be fixed, fix it on `main` and make a new tag. Don't move a tag.
+When a run fails for a reason outside the repository, such as Apple's service being down, run its failed jobs again. If **Draft the release** is the one that failed, first delete the draft it may have left. When something has to be fixed, fix it on `main` and make a new tag. Don't move a tag. If the run that failed was for a stable version, such as `v0.2.0`, delete its tag on GitHub and on your Mac before you make the new one. Otherwise the **Build** job compares the new version with the one nobody got, and misses what changed before it.
 
 ## Try the workflow without a release
 

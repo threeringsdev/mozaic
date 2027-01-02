@@ -5,7 +5,7 @@ import path from "node:path"
 import { compareVersions, parseVersion } from "../app/src/main/version.ts"
 
 type Versions = ReadonlyMap<string, string>
-type Linted = { readonly status: number | null; readonly stdout: string; readonly stderr: string }
+type Ran = { readonly status: number | null; readonly stdout: string; readonly stderr: string }
 
 const REPOSITORY = path.join(import.meta.dirname, "..")
 const WIT = /^extensions\/([^/]+)\/wit\/[^/]+\.wit$/
@@ -17,11 +17,11 @@ export const lastStable = (tags: readonly string[]) =>
   tags
     .flatMap((tag) => {
       const version = tag.startsWith("v") ? parseVersion(tag.slice(1)) : null
-      return version && version.prerelease.length === 0 ? [{ tag, version }] : []
+      return version && version.prerelease.length === 0 && !version.build ? [{ tag, version }] : []
     })
     .sort((one, other) => compareVersions(other.version, one.version))[0]?.tag
 
-export const problemsOf = (extension: string, { status, stdout, stderr }: Linted) => {
+export const problemsOf = (extension: string, { status, stdout, stderr }: Ran) => {
   if (status !== 0 && status !== ONLY_FINDINGS) return [`${extension} couldn't be checked: ${stderr.trim()}`]
   return stdout.split("\n").filter((line) => STOPS.test(line))
 }
@@ -35,9 +35,14 @@ export const changesBetween = (before: Versions, now: Versions) => [
   ...[...before.keys()].filter((name) => !now.has(name)).map((name) => `\`${name}\` is gone`),
 ]
 
-const git = (...args: readonly string[]) => {
-  const { error, status, stdout, stderr } = spawnSync("git", ["-C", REPOSITORY, ...args], { encoding: "utf8" })
+const execute = (program: string, args: readonly string[], env = process.env): Ran => {
+  const { error, status, stdout, stderr } = spawnSync(program, args, { encoding: "utf8", env })
   if (error) throw error
+  return { status, stdout, stderr }
+}
+
+const git = (...args: readonly string[]) => {
+  const { status, stdout, stderr } = execute("git", ["-C", REPOSITORY, ...args])
   if (status !== 0) throw new Error(stderr.trim())
   return stdout
 }
@@ -66,14 +71,11 @@ export const changesSinceStable = () => {
 const lintedSince = (mozaic: string, config: string, since: string) => (extension: string) =>
   problemsOf(
     extension,
-    spawnSync(mozaic, ["lint", path.join(REPOSITORY, "extensions", extension), "--since", since], {
-      encoding: "utf8",
-      env: {
-        ...process.env,
-        MOZAIC_SDK: REPOSITORY,
-        MOZAIC_WIT: path.join(REPOSITORY, "wit"),
-        MOZAIC_CONFIG_DIR: config,
-      },
+    execute(mozaic, ["lint", path.join(REPOSITORY, "extensions", extension), "--since", since], {
+      ...process.env,
+      MOZAIC_SDK: REPOSITORY,
+      MOZAIC_WIT: path.join(REPOSITORY, "wit"),
+      MOZAIC_CONFIG_DIR: config,
     }),
   )
 

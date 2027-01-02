@@ -7,7 +7,7 @@ describe("the stable release before this one", () => {
   })
 
   it("is never a release candidate or a tag of another kind", () => {
-    expect(lastStable(["v0.2.0", "v0.3.0-rc.1", "v9", "v-old", "0.4.0"])).toBe("v0.2.0")
+    expect(lastStable(["v0.2.0", "v0.3.0-rc.1", "v0.3.0+build", "v9", "v-old", "0.4.0"])).toBe("v0.2.0")
   })
 
   it("isn't there before the first one", () => {
