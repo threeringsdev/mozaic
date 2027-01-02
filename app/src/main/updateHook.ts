@@ -90,7 +90,7 @@ export const updateHook = async ({ helper, log, open, tell, relaunch, quit }: Ho
         small.hide()
         return couldntFinish(undefined)
       }
-      const tookMs = Math.min(Date.now() - askedAt, ASKS_EVERY_MS + NEXT_MS)
+      const tookMs = Math.min(Math.max(Date.now() - askedAt, ASKS_EVERY_MS), ASKS_EVERY_MS + NEXT_MS)
       waitedMs += tookMs
       silentMs = what === undefined ? silentMs + tookMs : 0
       if (silentMs >= SILENT_MS || (what !== undefined && what !== "wait")) return relaunch()

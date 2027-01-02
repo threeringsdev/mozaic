@@ -7,7 +7,16 @@ import { scratch, script } from "./fakeDaemon.ts"
 const electron = vi.hoisted(() => ({
   app: { isPackaged: true, name: "Mozaic", relaunch: () => {}, quit: () => {} },
   dialog: { showMessageBox: (_: unknown) => Promise.resolve({ response: 0 }) },
-  BrowserWindow: class {},
+  BrowserWindow: class {
+    static shown: unknown[] = []
+    on() {}
+    once() {}
+    hide() {}
+    loadFile(page: string, { query }: { query: unknown }) {
+      electron.BrowserWindow.shown.push([page, query])
+      return Promise.resolve()
+    }
+  },
 }))
 
 vi.mock("electron", () => electron)
@@ -244,6 +253,14 @@ describe("what a starting window asks the update helper", () => {
     expect(happened.at(-1)).toBe("quit")
   })
 
+  it("still gives up after 15 minutes when your Mac's clock is set back", async () => {
+    const { happened } = answering(next("wait"))
+    await after(5 * MINUTE)
+    vi.setSystemTime(Date.now() - 8 * 60 * MINUTE)
+    await after(11 * MINUTE)
+    expect(happened.at(-1)).toBe("quit")
+  })
+
   it("leaves the rest to the helper when you close the small window, since closing it quits", async () => {
     const { happened, ended, closeIt } = answering(next("wait"), next("wait"), next("open"))
     await after(1000)
@@ -295,6 +312,7 @@ describe("which windows ask, and how", () => {
   afterEach(() => {
     electron.app.isPackaged = true
     vi.restoreAllMocks()
+    vi.useRealTimers()
   })
 
   const folders = (data: string) =>
@@ -349,6 +367,25 @@ describe("which windows ask, and how", () => {
     const opens = opensAsUsual({ helper, dist: "/dist", folders: folders("/d"), env: process.env, test: false })
     expect(await opens).toBe(true)
     expect(existsSync(asked)).toBe(true)
+  })
+
+  it("says it is updating while it waits, then starts again and quits", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] })
+    const happened: string[] = []
+    vi.spyOn(electron.app, "relaunch").mockImplementation(() => happened.push("relaunch"))
+    vi.spyOn(electron.app, "quit").mockImplementation(() => happened.push("quit"))
+    const { dir } = scratch()
+    const asked = path.join(dir, "asked")
+    const helper = script(dir, `[ -e "${asked}" ] && echo '{"do":"open"}' || echo '{"do":"wait"}'; touch "${asked}"`)
+    const opens = opensAsUsual({ helper, dist: "/dist", folders: folders("/d"), env: process.env, test: false })
+    await vi.waitFor(() =>
+      expect(electron.BrowserWindow.shown).toEqual([
+        ["/dist/starting.html", { message: "Updating Mozaic", detail: "It opens again by itself." }],
+      ]),
+    )
+    await after(1000)
+    await vi.waitFor(() => expect(happened).toEqual(["relaunch", "quit"]))
+    expect(await opens).toBe(false)
   })
 
   it("quits after a message whose only button is Quit", async () => {
