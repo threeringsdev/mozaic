@@ -927,6 +927,7 @@ dependencies = [
  "mozaic-quote",
  "mozaic-reactor",
  "mozaic-terminal",
+ "mozaic-testing",
  "mozaic-ui",
  "mozaic-wit-json",
  "mozaic-witgen",
@@ -1110,6 +1111,7 @@ dependencies = [
  "mozaic-fold",
  "mozaic-reactor",
  "mozaic-test",
+ "mozaic-testing",
  "mozaic-ui",
  "mozaic-wit-json",
  "mozaic-witgen",
@@ -1387,11 +1389,13 @@ dependencies = [
  "mozaic-fold",
  "mozaic-reactor",
  "mozaic-terminal",
+ "mozaic-testing",
  "mozaic-ui",
  "mozaic-wit-json",
  "mozaic-witgen",
  "serde",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -2263,6 +2267,7 @@ dependencies = [
  "mozaic-wit-json",
  "serde",
  "serde_json",
+ "tempfile",
  "wit-bindgen",
 ]
 
