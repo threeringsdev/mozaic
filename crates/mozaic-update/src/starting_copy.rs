@@ -38,6 +38,9 @@ pub fn hand_over(world: &World, work: &[&str]) -> anyhow::Result<Value> {
     if let Some(said) = started.stdout.take() {
         BufReader::new(said).read_line(&mut line)?;
     }
+    if line.is_empty() && !copy.exists() {
+        return Err(Problem::updating().into());
+    }
     serde_json::from_str(&line).map_err(|_| {
         let log = world.log_file();
         let sentence = format!("The update helper stopped. Its log is {}.", log.display());

@@ -83,7 +83,9 @@ impl Place {
 
     pub fn starting(&self, args: &[&str]) -> Command {
         let world = self.home().join("world.json");
-        fs::write(&world, serde_json::to_vec(&self.world).unwrap()).unwrap();
+        let new = world.with_extension("json.new");
+        fs::write(&new, serde_json::to_vec(&self.world).unwrap()).unwrap();
+        fs::rename(&new, &world).unwrap();
         let mut command = Command::new(signed("test_update"));
         command
             .args(args)
