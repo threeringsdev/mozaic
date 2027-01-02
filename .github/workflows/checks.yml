@@ -123,17 +123,30 @@ jobs:
             target/stamps
           key: extensions-${{ runner.os }}-${{ github.sha }}
           restore-keys: extensions-${{ runner.os }}-
-      - name: What the cache brought
-        run: |
-          du -sh target/* target/*/* target/wasm32*/*/deps 2>/dev/null | sort -h | tail -40 || true
-          ls target target/build-* || true
+      - name: Restore what the extensions' builds depend on
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            target/folds/build
+            target/reactor/build
+          key: extension-builds-${{ runner.os }}-${{ matrix.part }}-${{ github.run_attempt }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: extension-builds-${{ runner.os }}-${{ matrix.part }}-
       - name: Time the first build
-        run: cargo build -p mozaicd --bin mozaic --timings 2>&1 | grep -v warning | tail -90
+        run: cargo build --quiet -p mozaicd --bin mozaic 2>/dev/null
       - name: Time the extensions' build
         run: |
-          date
-          target/debug/mozaic build --prepare $(ls -d extensions/*/ fixtures/extensions/*/ | sed 's|/$||') 2>&1 | grep -E 'Compiling|Finished' | while read -r l; do echo "$(date +%T) $l"; done
-          date
+          du -sh target/folds target/reactor || true
+          target/debug/mozaic build --prepare $(ls -d extensions/*/ fixtures/extensions/*/ | sed 's|/$||') 2>/dev/null
+          du -sh target/folds target/reactor
+      - name: Save what the extensions' builds depend on
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            target/folds/build
+            target/reactor/build
+          key: extension-builds-${{ runner.os }}-${{ matrix.part }}-${{ github.run_attempt }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - name: Measured
+        run: exit 1
       - run: scripts/build-wasm
       - name: Save the built extensions
         if: github.ref == 'refs/heads/main' && matrix.part == 1
