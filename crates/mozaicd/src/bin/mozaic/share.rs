@@ -10,7 +10,7 @@ use crate::forget;
 use crate::pins;
 use crate::review::{Review, review, shown};
 use crate::source::{self, Source};
-use crate::{git, prebuilt, prompt, staging};
+use crate::{git, prebuilt, prompt, staging, update};
 
 const YES: &str = "--yes";
 const REV: &str = "--rev";
@@ -220,7 +220,7 @@ fn tool_changes(paths: &Paths, folder: &Path, staged: &Path) -> Result<String, S
 }
 
 fn pinned_by(paths: &Paths, name: &str) -> Result<(PathBuf, String), String> {
-    match installed::find(paths, name)? {
+    match staging::found(paths, name)? {
         Some(Found::Download(download)) => Ok((download.folder, download.name)),
         Some(Found::Yours(folder)) if git::run(&folder, &["config", "--get", ADDED]).is_ok() => {
             Ok((folder, name.to_owned()))
@@ -419,6 +419,10 @@ fn code_changes(folder: &Path, old: &str, new: &str) -> Result<(), String> {
 }
 
 pub fn update(args: &[String]) -> Result<ExitCode, String> {
+    let paths = paths()?;
+    if let Some(done) = update::of_a_download(&paths, args)? {
+        return Ok(done);
+    }
     let Given {
         what: name,
         yes,
@@ -426,7 +430,6 @@ pub fn update(args: &[String]) -> Result<ExitCode, String> {
         rev,
     } = given(args)?;
     let given_rev = rev;
-    let paths = paths()?;
     let folder = paths.your_extensions().join(name);
     let metadata = std::fs::symlink_metadata(&folder)
         .map_err(|_| format!("you have no extension named {name}"))?;
@@ -538,7 +541,7 @@ pub fn remove(args: &[String]) -> Result<ExitCode, String> {
 }
 
 fn sought(paths: &Paths, name: &str) -> Result<Found, String> {
-    installed::find(paths, name)?.ok_or_else(|| format!("you have no extension named {name}"))
+    staging::found(paths, name)?.ok_or_else(|| format!("you have no extension named {name}"))
 }
 
 fn download_of(paths: &Paths, package: &str) -> Result<Option<Download>, String> {
@@ -577,16 +580,19 @@ fn under(paths: &Paths, own: &Package) -> Option<String> {
     let theirs = package_in(&folder)?.version;
     let back = format!("the downloaded {name} {theirs} loads again within a few seconds");
     Some(if newer(&own.version, &theirs) {
-        format!(
-            "{back}. Facts it recorded at {} can't be read by {theirs}, so it may stop until you update again.",
-            own.version
-        )
+        format!("{back}. {}", facts_unread(&own.version, &theirs))
     } else {
         back
     })
 }
 
-fn newer(version: &str, than: &str) -> bool {
+pub fn facts_unread(at: &str, by: &str) -> String {
+    format!(
+        "Facts it recorded at {at} can't be read by {by}, so it may stop until you update again."
+    )
+}
+
+pub fn newer(version: &str, than: &str) -> bool {
     matches!(
         (Version::parse(version), Version::parse(than)),
         (Ok(version), Ok(than)) if version > than
