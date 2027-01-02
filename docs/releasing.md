@@ -96,3 +96,13 @@ Publish `v0.2.0-rc.1` and install it on a Mac that has never run Mozaic.
 2. The DMG opens with no warning, offline too.
 3. Terminals, Claude, `mozaic_run_script`, and `osascript` from a terminal work under the hardened runtime.
 4. `releases/latest` ignores it.
+
+## Check by hand on the first two with the updater
+
+Publish two release candidates and update from one to the other on that Mac.
+
+1. With **Versions** set to prerelease in Settings → Updates, Mozaic finds the second.
+2. It installs when you quit Mozaic and open it again: the window closes and opens by itself. It also closes with a dialog open.
+3. macOS doesn't ask about App Management when the helper swaps the app. If it does, write down what it says and what happens after **Don't Allow**.
+4. After the update, macOS's questions about folders name Mozaic, not `mozaic-update`, and earlier answers still hold.
+5. Terminals opened before the update still work after it.

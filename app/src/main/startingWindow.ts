@@ -12,7 +12,12 @@ export const GETTING_READY: Words = {
   detail: "The first start after an update can take a few minutes.",
 }
 
-type SmallWindow = {
+export const UPDATING: Words = {
+  message: "Updating Mozaic",
+  detail: "It opens again by itself.",
+}
+
+export type SmallWindow = {
   readonly once: (event: "closed", listener: () => void) => unknown
   readonly hide: () => void
   readonly destroy: () => void
