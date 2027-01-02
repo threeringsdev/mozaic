@@ -123,6 +123,12 @@ async fn catalog_is_told_which_of_your_extensions_didnt_load_at_start_and_after_
         lines.len() == 1 && lines[0].contains("second didn't load")
     })
     .await;
+
+    broken(&daemon.paths.installed(), "me-third");
+    problems_where(&mut client, 1, |lines| {
+        lines.len() == 2 && lines[1].contains("installed/me-third didn't load")
+    })
+    .await;
 }
 
 #[tokio::test]
@@ -757,6 +763,60 @@ fn a_command_run_from_a_mozaic_terminal_keeps_to_the_tests_own_folders() {
     assert_eq!(std::fs::read_dir(&other).unwrap().count(), 1);
 }
 
+#[test]
+fn a_download_is_listed_and_removed_by_name_and_never_changed_in_place() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    std::fs::create_dir_all(root.join("builtins")).unwrap();
+    std::fs::create_dir_all(root.join("installed/.records")).unwrap();
+    let folder = root.join("installed/kim-queue");
+    written(&folder.join("mozaic.toml"), "");
+    written(
+        &folder.join("wit/queue.wit"),
+        "/// Keeps a queue.\npackage kim:queue@0.3.0;\n",
+    );
+    let run = |args: &[&str]| {
+        mozaic_command(root)
+            .args(args)
+            .env("HOME", root.join("home"))
+            .env("MOZAIC_BUILTINS", root.join("builtins"))
+            .env("MOZAIC_SDK", repo())
+            .env("MOZAIC_WIT", repo().join("wit"))
+            .output()
+            .unwrap()
+    };
+    let list = || String::from_utf8(run(&["ext", "list"]).stdout).unwrap();
+    let listed = "kim:queue (downloaded, 0.3.0): Keeps a queue.\n";
+    assert!(list().starts_with(listed), "{}", list());
+    let given = folder.display().to_string();
+    for args in [
+        &["ext", "diff", "queue"][..],
+        &["ext", "bump", &given],
+        &["ext", "link", &given],
+        &["build", &given],
+        &["test", &given],
+    ] {
+        let refused = run(args);
+        assert_eq!(refused.status.code(), Some(2), "{args:?}");
+        let said = String::from_utf8_lossy(&refused.stderr);
+        assert_eq!(
+            said,
+            format!(
+                "mozaic {}: kim:queue is a download; mozaic ext fork kim:queue makes your own copy to change\n",
+                args[0]
+            )
+        );
+    }
+    let removed = run(&["ext", "remove", "queue"]);
+    assert_eq!(
+        String::from_utf8_lossy(&removed.stdout),
+        "removed kim:queue: it's in the Trash as kim-queue, and Mozaic stops running it when it next starts\n"
+    );
+    assert!(root.join("home/.Trash/kim-queue/mozaic.toml").is_file());
+    assert!(!root.join("config").exists());
+    assert_eq!(list(), "");
+}
+
 fn shipped_copy(root: &Path, name: &str) -> PathBuf {
     let copy = root.join("config/extensions").join(name);
     written(&copy.join("src/lib.rs"), "fn shipped() {}\n");
@@ -1280,6 +1340,93 @@ fn the_theme_template_makes_a_data_only_extension_with_nothing_to_compile() {
         String::from_utf8_lossy(&tested.stderr)
     );
     assert!(String::from_utf8_lossy(&tested.stdout).contains("is data only"));
+}
+
+fn apart(mut command: Command, root: &Path) -> Output {
+    for (name, _) in std::env::vars_os() {
+        let name = name.to_string_lossy().into_owned();
+        if name.starts_with("GIT_") || name.starts_with("MOZAIC_") {
+            command.env_remove(name);
+        }
+    }
+    command
+        .env("HOME", root.join("home"))
+        .env("MOZAIC_CONFIG_DIR", root.join("config"))
+        .env("MOZAIC_DATA_DIR", root.join("data"))
+        .env("MOZAIC_BUILTINS", root.join("builtins"))
+        .env("MOZAIC_SDK", repo())
+        .env("MOZAIC_WIT", repo().join("wit"))
+        .output()
+        .unwrap()
+}
+
+fn mozaic_apart(root: &Path, args: &[&str]) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_mozaic"));
+    command.args(args);
+    apart(command, root)
+}
+
+#[test]
+fn a_committed_theme_packs_into_two_files_that_name_its_commit() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    std::fs::create_dir_all(root.join("builtins")).unwrap();
+    std::fs::create_dir_all(root.join("home")).unwrap();
+    let made = mozaic_apart(&root, &["ext", "new", "ocean", "--template", "theme"]);
+    assert!(
+        made.status.success(),
+        "{}",
+        String::from_utf8_lossy(&made.stderr)
+    );
+    let folder = root.join("config/extensions/ocean");
+    let shown = folder.display().to_string();
+    let pack = || mozaic_apart(&root, &["ext", "pack", &shown]);
+    let early = pack();
+    assert_eq!(early.status.code(), Some(2));
+    assert!(
+        String::from_utf8_lossy(&early.stderr).contains("has no origin on GitHub"),
+        "{}",
+        String::from_utf8_lossy(&early.stderr)
+    );
+
+    let in_folder = |args: &[&str]| {
+        let mut git = Command::new("git");
+        git.current_dir(&folder).args(args);
+        let done = apart(git, &root);
+        assert!(done.status.success(), "{done:?}");
+        String::from_utf8_lossy(&done.stdout).trim().to_owned()
+    };
+    in_folder(&["remote", "add", "origin", "git@github.com:kim/ocean.git"]);
+    let commit = in_folder(&["rev-parse", "HEAD"]);
+    let packed = pack();
+    assert!(
+        packed.status.success(),
+        "{}",
+        String::from_utf8_lossy(&packed.stderr)
+    );
+    let release = root.join("data/cache/packed/me-ocean-0.1.0");
+    let said = String::from_utf8_lossy(&packed.stdout);
+    assert!(
+        said.starts_with(&format!("packed me:ocean 0.1.0 at {}\n", &commit[..12])),
+        "{said}"
+    );
+    assert!(
+        said.contains(&format!("gh release create v0.1.0 --target {commit} ")),
+        "{said}"
+    );
+    assert!(release.join("mozaic-extension.tar.gz").is_file());
+    let described: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(release.join("mozaic-extension.json")).unwrap())
+            .unwrap();
+    assert_eq!(described["repo"], "https://github.com/kim/ocean");
+    assert_eq!(described["commit"], commit);
+    let paths: Vec<&str> = described["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|file| file["path"].as_str())
+        .collect();
+    assert_eq!(paths, ["ABOUT.md", "mozaic.toml", "wit/ocean.wit"]);
 }
 
 #[test]

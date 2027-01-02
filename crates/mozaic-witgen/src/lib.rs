@@ -226,6 +226,26 @@ fn named_in(
     }
 }
 
+pub struct Declared {
+    pub package: String,
+    pub version: String,
+    pub optional: Vec<String>,
+}
+
+pub fn declared(path: &Path, text: &str) -> anyhow::Result<Declared> {
+    let group = parse_text(path, text)?;
+    let name = &group.main.name;
+    let version = name
+        .version
+        .as_ref()
+        .with_context(|| format!("{}'s package line has no version", path.display()))?;
+    Ok(Declared {
+        package: depends::package_of(name),
+        version: version.to_string(),
+        optional: depends::optional_packages(&group),
+    })
+}
+
 fn parse_text(path: &Path, text: &str) -> anyhow::Result<UnresolvedPackageGroup> {
     UnresolvedPackageGroup::parse(path, text)
         .map_err(|(map, error)| anyhow!("{}", error.render(&map)))
@@ -371,23 +391,50 @@ pub fn repo_wit_dirs(repo: &Path) -> anyhow::Result<Vec<PathBuf>> {
 }
 
 pub fn extension_wit_dirs(parent: &Path) -> anyhow::Result<Vec<PathBuf>> {
+    Ok(with_history(wit_dirs_in(parent)?))
+}
+
+pub fn extension_wit_dirs_beside(yours: &Path, installed: &Path) -> anyhow::Result<Vec<PathBuf>> {
+    let mut dirs = wit_dirs_in(yours)?;
+    let held: BTreeSet<String> = dirs
+        .iter()
+        .filter_map(|wit| packages_in(wit).ok())
+        .flatten()
+        .collect();
+    let downloads = wit_dirs_in(installed).unwrap_or_default();
+    dirs.extend(downloads.into_iter().filter(|wit| {
+        packages_in(wit).is_ok_and(|packages| !packages.iter().any(|each| held.contains(each)))
+    }));
+    Ok(with_history(dirs))
+}
+
+fn packages_in(wit: &Path) -> anyhow::Result<Vec<String>> {
+    Ok(wit_sources(&[wit])?
+        .iter()
+        .map(WitSource::package)
+        .collect())
+}
+
+fn wit_dirs_in(parent: &Path) -> anyhow::Result<Vec<PathBuf>> {
     if !parent.is_dir() {
         return Ok(Vec::new());
     }
-    let mut roots = std::fs::read_dir(parent)
+    let mut dirs = std::fs::read_dir(parent)
         .with_context(|| format!("reading {}", parent.display()))?
         .map(|entry| entry.map(|entry| entry.path().join("wit")))
         .collect::<Result<Vec<_>, _>>()?;
-    roots.sort();
-    let mut dirs = Vec::new();
-    for wit in roots.into_iter().filter(|wit| wit.is_dir()) {
-        let history = wit.join("history");
-        dirs.push(wit);
-        if history.is_dir() {
-            dirs.push(history);
-        }
-    }
+    dirs.retain(|wit| wit.is_dir());
+    dirs.sort();
     Ok(dirs)
+}
+
+fn with_history(wits: Vec<PathBuf>) -> Vec<PathBuf> {
+    wits.into_iter()
+        .flat_map(|wit| {
+            let history = wit.join("history");
+            std::iter::once(wit).chain(history.is_dir().then_some(history))
+        })
+        .collect()
 }
 
 pub fn repo_build_script(repo: &str, wit: &str) -> anyhow::Result<()> {
@@ -397,13 +444,22 @@ pub fn repo_build_script(repo: &str, wit: &str) -> anyhow::Result<()> {
     let (repo, wit) = (dir.join(repo), dir.join(wit));
     println!("cargo::rerun-if-env-changed=MOZAIC_SDK");
     println!("cargo::rerun-if-env-changed=MOZAIC_EXTENSIONS");
-    let mut dirs = match std::env::var_os("MOZAIC_EXTENSIONS") {
-        Some(yours) => extension_wit_dirs(Path::new(&yours))?,
-        None => Vec::new(),
-    };
-    let sdk = std::env::var_os("MOZAIC_SDK").map(PathBuf::from);
-    dirs.extend(repo_wit_dirs(sdk.as_deref().unwrap_or(&repo))?);
+    println!("cargo::rerun-if-env-changed=MOZAIC_INSTALLED");
+    let dirs = wit_dirs_named_by(|name| std::env::var_os(name).map(PathBuf::from), &repo)?;
     build_script_beside(&wit, &dirs.iter().map(PathBuf::as_path).collect::<Vec<_>>())
+}
+
+fn wit_dirs_named_by(
+    variable: impl Fn(&str) -> Option<PathBuf>,
+    repo: &Path,
+) -> anyhow::Result<Vec<PathBuf>> {
+    let folder = |name| variable(name).unwrap_or_default();
+    let mut dirs =
+        extension_wit_dirs_beside(&folder("MOZAIC_EXTENSIONS"), &folder("MOZAIC_INSTALLED"))?;
+    dirs.extend(repo_wit_dirs(
+        variable("MOZAIC_SDK").as_deref().unwrap_or(repo),
+    )?);
+    Ok(dirs)
 }
 
 pub fn build_script(wit: &Path) -> anyhow::Result<()> {
@@ -1564,5 +1620,42 @@ fn kind_name(kind: &TypeDefKind) -> &'static str {
         TypeDefKind::Map(..) => "map",
         TypeDefKind::FixedLengthList(..) => "fixed-length list",
         _ => "this type",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_build_reads_the_wit_of_yours_and_of_downloads_from_the_folders_it_is_told() {
+        let dir = tempfile::tempdir().unwrap();
+        let wit = |folder: &str, package: &str| {
+            let wit = dir.path().join(folder).join("wit");
+            std::fs::create_dir_all(&wit).unwrap();
+            std::fs::write(wit.join("own.wit"), format!("package {package}@0.1.0;")).unwrap();
+            wit
+        };
+        let mine = wit("extensions/mine", "me:mine");
+        let theirs = wit("installed/kim-queue", "kim:queue");
+        let shared = |repo: &str| dir.path().join(repo).join("wit");
+        let named = |told: &[(&str, &str)]| {
+            let variable = |name: &str| {
+                told.iter()
+                    .find(|(each, _)| *each == name)
+                    .map(|(_, folder)| dir.path().join(folder))
+            };
+            wit_dirs_named_by(variable, &dir.path().join("repo")).unwrap()
+        };
+        let extensions = ("MOZAIC_EXTENSIONS", "extensions");
+        let installed = ("MOZAIC_INSTALLED", "installed");
+        assert_eq!(named(&[]), [shared("repo")]);
+        assert_eq!(named(&[extensions]), [mine.clone(), shared("repo")]);
+        assert_eq!(
+            named(&[extensions, installed, ("MOZAIC_SDK", "sdk")]),
+            [mine, theirs.clone(), shared("sdk")]
+        );
+        wit("extensions/queue", "kim:queue");
+        assert!(!named(&[extensions, installed]).contains(&theirs));
     }
 }

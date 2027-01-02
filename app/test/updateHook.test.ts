@@ -316,7 +316,13 @@ describe("which windows ask, and how", () => {
   })
 
   const folders = (data: string) =>
-    resolveFolders({ env: { MOZAIC_DATA_DIR: data }, home: "/Users/you", packaged: true, choice: null })
+    resolveFolders({
+      env: { MOZAIC_DATA_DIR: data },
+      home: "/Users/you",
+      packaged: true,
+      choice: null,
+      found: { marked: false, log: false, config: false },
+    })
 
   it("names the helper's command and the three folders, and passes on what it says", async () => {
     const { dir } = scratch()
