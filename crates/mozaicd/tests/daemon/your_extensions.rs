@@ -216,7 +216,7 @@ fn git_command() -> Command {
     command
 }
 
-fn git(folder: &Path, args: &[&str]) -> String {
+pub(crate) fn git(folder: &Path, args: &[&str]) -> String {
     let output = git_command()
         .current_dir(folder)
         .args(args)
@@ -552,7 +552,7 @@ async fn changing_a_builtin_without_rust_shows_what_it_needs_until_nothing_is_mi
     assert_eq!(ready["primary"]["request"], "mozaic:devtools/customize");
 }
 
-fn committed(folder: &Path, message: &str) {
+pub(crate) fn committed(folder: &Path, message: &str) {
     for args in [
         vec!["add", "--all"],
         vec![
@@ -575,7 +575,7 @@ fn committed(folder: &Path, message: &str) {
     }
 }
 
-fn written(path: &Path, text: &str) {
+pub(crate) fn written(path: &Path, text: &str) {
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(path, text).unwrap();
 }
@@ -1174,7 +1174,7 @@ fn notes(root: &Path, name: &str) -> PathBuf {
     folder
 }
 
-fn bumped(root: &Path, folder: &Path) -> String {
+pub(crate) fn bumped(root: &Path, folder: &Path) -> String {
     bumped_to(root, folder, &[])
 }
 
