@@ -61,6 +61,11 @@ pub fn text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).trim().to_owned()
 }
 
+pub fn day(at: u64) -> anyhow::Result<String> {
+    let said = ran(tool("/bin/date").args(["-r", &at.to_string(), "+%-d %B"]))?;
+    Ok(text(&said.stdout))
+}
+
 pub fn enough_space(folder: &Path, needed: u64) -> anyhow::Result<()> {
     let name = std::ffi::CString::new(folder.as_os_str().as_bytes())?;
     let mut found = std::mem::MaybeUninit::<libc::statfs>::uninit();

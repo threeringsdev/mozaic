@@ -7,7 +7,7 @@ use crate::problem::Problem;
 use crate::runs::{self, Maker, PutAside};
 use crate::starting_copy::hand_over;
 use crate::state::{self, APP};
-use crate::tools::{ran, text, tool};
+use crate::tools::day;
 use crate::world::World;
 use crate::{checking, databases};
 
@@ -89,11 +89,6 @@ fn asked(question: &str) -> anyhow::Result<String> {
 
 fn question(earlier: &Earlier) -> anyhow::Result<String> {
     Ok(question_about(&earlier.version, &day(earlier.at)?))
-}
-
-fn day(at: u64) -> anyhow::Result<String> {
-    let said = ran(tool("/bin/date").args(["-r", &at.to_string(), "+%-d %B"]))?;
-    Ok(text(&said.stdout))
 }
 
 fn question_about(version: &Version, day: &str) -> String {

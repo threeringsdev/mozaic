@@ -31,7 +31,7 @@ It builds version `0.0.0-try.<run number>`, signs it without a certificate but w
 
 ## Go back to an earlier version
 
-`mozaic-update`, the helper inside the app, keeps the version an update replaced, with its data as it was then. Every release's notes have the command to go back to it, which also works when Mozaic doesn't open:
+`mozaic-update`, the helper inside the app, keeps the version an update replaced, with its data as it was then. **App update**, at the top of the window, goes back to it. Every release's notes also have the command, which works when Mozaic doesn't open:
 
 ```sh
 helper=/Applications/Mozaic.app/Contents/Resources/sdk/target/release/mozaic-update
@@ -40,7 +40,7 @@ $helper go-back
 
 It asks first, then restarts Mozaic in the earlier version. The version you leave is put aside with its conversations, workspaces, and settings, and isn't installed again by itself. What extensions keep in their own folders, and the files in your projects, stay as they are.
 
-`$helper status` lists everything that is kept, each with its `id`. To return to a version you put aside, or to delete one for good:
+**App update** also lists what you put aside, to return to it or delete it for good. In Terminal, `$helper status` lists everything that is kept, each with its `id`:
 
 ```sh
 $helper go-back <id>

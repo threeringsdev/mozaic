@@ -15,6 +15,16 @@ use crate::fixture_echo::{
 const TICK_MS: u32 = 20;
 const SLOW_MS: u32 = 500;
 const STREAM: &str = crate::fixture_echo::PACKAGE;
+const DETACH: &str = r#"
+use POSIX;
+$| = 1;
+pipe(my $running, my $starting) or die;
+defined(my $child = fork) or die;
+if ($child) { close $starting; <$running>; print $child; waitpid $child, 0; exit }
+POSIX::setsid();
+open STDOUT, ">", "/dev/null";
+exec "/bin/sleep", @ARGV;
+"#;
 const LAUNCHED_HERE: &str = "/echo-launched";
 
 #[derive(Default)]
@@ -78,6 +88,17 @@ impl Reactor for Echo {
         if let Some(seconds) = payload.command.strip_prefix("hold ") {
             self.held
                 .push(Process::start(&command("/bin/sleep", vec![seconds.into()])));
+            return Ok(());
+        }
+        if let Some(seconds) = payload.command.strip_prefix("detach ") {
+            let args = ["-e", DETACH, seconds].map(str::to_owned);
+            let process = Process::start(&command("/usr/bin/perl", args.to_vec()));
+            self.held.push(process);
+            mozaic_reactor::spawn(async move {
+                let pid = process.read().await.unwrap_or_default();
+                let text = String::from_utf8_lossy(&pid).into_owned();
+                drop(mozaic_reactor::emit(&stream, &Echoed { text }, Some(&id)));
+            });
             return Ok(());
         }
         let (delay, text) = match payload.command.strip_prefix("slow ") {

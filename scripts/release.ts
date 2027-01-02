@@ -84,9 +84,9 @@ const fileName = (version: string, kind: "dmg" | "zip") => `Mozaic-${version}-${
 export const notes = (version: string) =>
   `Mozaic runs on a Mac with Apple silicon. To install it, download \`${fileName(version, "dmg")}\`, open it, and drag Mozaic to your Applications folder.
 
-This version doesn't update itself. Install the next one the same way: quit Mozaic and drag the new app over the old one.
+Mozaic looks for a new version every 6 hours and downloads it. **App update**, at the top of the window, says when one is ready and installs it when you choose. To get release candidates too, set **Versions** to prerelease in Settings → Updates.
 
-Each time Mozaic's update helper installs a version, it keeps the one before with your data as it was then. To go back to it, run this in Terminal. It asks first, and what you did since the update is put aside, not deleted.
+Each update keeps the version before it, with your data as it was then. To go back to it, open **App update**, or run this in Terminal if Mozaic doesn't open. It asks first, and what you did since the update is put aside, not deleted.
 
 \`\`\`sh
 ${HELPER} go-back
