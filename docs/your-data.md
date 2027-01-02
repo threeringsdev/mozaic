@@ -19,7 +19,7 @@ These are the installed app's places. A Mozaic you run from a checkout may keep 
 | `.../daemon.lock` | Nothing. The daemon holds it while it runs, so a second one can't start on the same folder. |
 | `.../made-by-installed-app` | One word. The installed app writes it when it starts with no log here, so a checkout you run later knows this data is the app's. |
 | `.../window/` | The window's own profile: Electron's cookies, storage, and cache, including the session web panels use. |
-| `~/Library/Caches/Mozaic/` | Things Mozaic can rebuild: compiled extensions (`folds/`), builds (`build/`, `warm-up/`, `packing/`), the files `mozaic ext pack` makes (`packed/`), the copies `mozaic ext add` and `mozaic ext update` build before they ask (`adding/`, one for each run, removed when it ends), and each extension's cache (`extensions/`). |
+| `~/Library/Caches/Mozaic/` | Things Mozaic can rebuild: compiled extensions (`folds/`), builds (`build/`, `warm-up/`, `packing/`), the files `mozaic ext pack` makes (`packed/`), the copies `mozaic ext add` and `mozaic ext update` build before they ask (`adding/`, one for each run, removed when it ends), the copy `mozaic ext outdated` reads of an extension that has a newer commit, which it deletes when it's done (`checking/`), and each extension's cache (`extensions/`). |
 | `~/.config/mozaic/` | What you've chosen and made: `settings.toml`, your extensions (`extensions/`), your presets, and the sketches you keep. |
 
 Your terminal output and your agent's work are in the content store, so a command that printed a secret has the secret in the content store until it is cleared.
@@ -92,6 +92,8 @@ It can't forget two things yet. The facts the extension recorded stay in the log
 ## What leaves your Mac when you add one
 
 `mozaic ext add <GitHub link> --prebuilt` downloads two files from GitHub with the `curl` that comes with macOS, and `mozaic ext update` does the same for an extension you added that way. In Extensions, **Check it** and **Add it** do it too, for a GitHub link. GitHub sees your address and which extension you asked for. Mozaic sends no token, no cookie, and nothing about you, and it doesn't read your `.curlrc`. Nothing is downloaded until you run one of them. When there is no release to download, **Check it** clones the repository with your own `git`, as `mozaic ext add <git url>` does. `mozaic ext fork` clones the extension's repository with your own `git`, so its host sees what it sees of any clone, and building the fork downloads the crates it uses.
+
+`mozaic ext outdated` asks where each extension you added came from whether there is a newer one. For one its author built, it reads the newest release's description from GitHub the same way, and not the extension itself. For one you added from source, it runs your `git` against the repository it came from, and git sends what it always sends there, such as the sign-in it has for a private one. `--local` asks nobody.
 
 ## Uninstall Mozaic
 
