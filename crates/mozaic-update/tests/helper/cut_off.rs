@@ -655,6 +655,42 @@ fn a_rollback_of_a_go_back_that_fails_and_is_cut_off_still_says_where_the_data_i
 }
 
 #[test]
+fn the_log_says_when_a_rollback_left_your_data_alone() {
+    let back = GoBack::with("exchanged", |place| {
+        place.acts("0.2.1", &json!({ "mozaicd": { "exits": 1 } }));
+    });
+    let place = &back.cut.place;
+    let content = place.world.folders.data.join("content.sqlite");
+    fs::set_permissions(&content, Permissions::from_mode(0o000)).unwrap();
+    let outcome = back.goes_on();
+    fs::set_permissions(&content, Permissions::from_mode(0o644)).unwrap();
+    back.is_as_it_was(&outcome, "rollback-incomplete", "exchanged");
+    assert!(place.data() == back.cut.data);
+    assert!(
+        place.log().contains(
+            "0.2.1's data was left alone and its app is in place, but no daemon answers: "
+        )
+    );
+}
+
+#[test]
+fn the_log_says_when_a_rollback_put_only_your_data_back() {
+    let back = GoBack::with("rolling-back", older_one_failing);
+    let place = &back.cut.place;
+    fs::remove_dir_all(place.versions().join("undo/Mozaic.app")).unwrap();
+    let outcome = back.goes_on();
+    assert_eq!(outcome["kind"], "rollback-incomplete", "{}", place.log());
+    assert!(place.data() == back.cut.data);
+    let aside = place.kept_folder("0.2.1-100");
+    assert!(files_of(&aside, &aside) == back.cut.data);
+    assert!(
+        place
+            .log()
+            .contains("0.2.1's data is back, but its app couldn't be put back: ")
+    );
+}
+
+#[test]
 fn what_was_recorded_after_the_cut_is_put_aside_with_the_rest() {
     for step in ["exchanged", "unstaged", "saved again"] {
         let back = GoBack::at(step);

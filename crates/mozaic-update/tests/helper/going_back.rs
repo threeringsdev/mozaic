@@ -276,6 +276,8 @@ fn what_couldnt_be_put_aside_stays_until_it_can_be() {
     place.starts(&["go-back"], "0.2.0");
     place.is_cut_off();
     flagged(&kept, "nouchg");
+    let used = place.kept_folder(BEFORE);
+    assert!(files_of(&used, &used) == updated.before);
     assert_eq!(place.next(), "resume", "{}", place.log());
     assert_eq!(
         place.update(&["resume"]).json,
