@@ -16,13 +16,11 @@ Pushing a tag such as `v0.2.0` to `threeringsdev/mozaic` makes a signed, notariz
 3. Wait for the **Build** job, then approve the `release` environment in the run. The **Sign and notarize** job signs the app, has Apple notarize the app and the DMG, checks every signature, and starts the app's daemon once.
 4. Open the draft on the releases page. It has the DMG, a zip of the app, `manifest.json`, and `SHA256SUMS`, with notes on installing it above the list of changes. A tag with a `-`, such as `v0.2.0-rc.1`, is marked as a prerelease.
 5. Install the DMG on a Mac and try it, then publish the draft.
-6. For a release candidate, add to the notes which extensions' versions changed since the last release, and publish it some days before the version it leads to. [Extension authors](extensions/releases.md) try their extensions on it. This lists the changed versions:
+6. Publish a release candidate some days before the version it leads to, so [extension authors](extensions/releases.md) can try their extensions on it. Its notes list which extensions' versions changed since the last stable release.
 
-   ```sh
-   git diff <last release> <this release> -- 'extensions/*/wit/*.wit' ':!extensions/*/wit/history/*' | grep '^[-+]package '
-   ```
+The **Build** job stops when an extension changed since the last stable release without the version it needs, and says what to do. Until there is a stable release it compares with nothing. It doesn't look at the shared files in `wit/`, such as `ui.wit`. What else it can't see is in [the extension guide](extensions/reference.md#changing-a-shape-versions-and-upcasters).
 
-When a run fails for a reason outside the repository, such as Apple's service being down, run its failed jobs again. If **Draft the release** is the one that failed, first delete the draft it may have left. When something has to be fixed, fix it on `main` and make a new tag. Don't move a tag.
+When a run fails for a reason outside the repository, such as Apple's service being down, run its failed jobs again. If **Draft the release** is the one that failed, first delete the draft it may have left. When something has to be fixed, fix it on `main` and make a new tag. Don't move a tag. If the run that failed was for a stable version, such as `v0.2.0`, delete its tag on GitHub and on your Mac before you make the new one. Otherwise the **Build** job compares the new version with the one nobody got, and misses what changed before it.
 
 ## Try the workflow without a release
 
