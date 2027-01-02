@@ -13,7 +13,7 @@ const TOOL: &str = "[[tool]]\nfunction = \"section\"\n";
 pub const IGNORED: &str = "/.building\n/folds.wasm\n/reactor.wasm\n";
 const WATCHES: &str = r#"(module (import "mozaic:reactor/host@0.1.0" "watch" (func)))"#;
 pub const NOTIFIES: &str = r#"(module (import "mozaic:reactor/host@0.1.0" "notify" (func)))"#;
-const BEFORE_ITS_DONE: [Step; 5] = [
+pub const BEFORE_ITS_DONE: [Step; 5] = [
     Step::Kept,
     Step::Marked,
     Step::Reset,
@@ -231,7 +231,7 @@ fn updated(home: &Home, yes: bool) -> Result<ExitCode, String> {
     updated_with(home, None, || yes, &mut |_| Ok(()))
 }
 
-fn stopped_after(home: &Home, yes: bool, last: Step, failing: Option<Step>) {
+pub fn stopped_after(home: &Home, yes: bool, last: Step, failing: Option<Step>) {
     let reached = Cell::new(false);
     let stopped = catch_unwind(AssertUnwindSafe(|| {
         updated_with(home, None, || yes, &mut |step| {
