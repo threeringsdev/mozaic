@@ -37,6 +37,7 @@ mod store;
 mod swap;
 mod tools;
 mod update;
+mod updating;
 mod upstream;
 mod watch;
 
