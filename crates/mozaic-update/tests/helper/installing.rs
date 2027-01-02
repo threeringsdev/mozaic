@@ -485,3 +485,20 @@ fn a_helper_that_stops_before_it_says_anything_is_a_problem() {
         .update(&["apply", "--now"])
         .refuses(&sentence, "other");
 }
+
+#[test]
+fn a_helper_stopped_by_a_run_that_deleted_its_copy_says_mozaic_is_updating() {
+    let mut place = Place::ready("0.2.1");
+    place.world.limits.lock = Duration::from_secs(20);
+    let _other_run = place.hold("update.lock");
+    let run = place.starting(&["apply", "--now"]).spawn().unwrap();
+    let helpers = place.versions().join("helper");
+    until("the copy", || !place.processes().is_empty());
+    let copies = names_in(&helpers);
+    assert_eq!(copies.len(), 1);
+    fs::remove_file(helpers.join(&copies[0])).unwrap();
+    for (pid, _) in place.processes() {
+        place.signal(pid, libc::SIGKILL);
+    }
+    crate::common::said(run).refuses("Mozaic is already updating.", "updating");
+}
