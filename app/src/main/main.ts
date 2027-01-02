@@ -61,6 +61,7 @@ import {
   whenLauncherGone,
   windowVisibility,
 } from "./testWindow.ts"
+import { opensAsUsual } from "./updateHook.ts"
 import { type Newer, newerDialog } from "./version.ts"
 import { isOutside, leaves, PAGE_TEXT, restoringKey, STEPPING, STEPPING_WORLD, WEB_SESSION } from "./web.ts"
 import { forgetOutside, recall, remember } from "./webHistory.ts"
@@ -606,9 +607,12 @@ const limitPermissions = (target: Session, own: boolean) => {
   target.setPermissionCheckHandler((_, permission) => permissionAllowed(permission, own))
 }
 
-app.whenReady().then(() => {
+const updateHelper = path.join(process.resourcesPath, "sdk/target/release/mozaic-update")
+
+app.whenReady().then(async () => {
   limitPermissions(session.defaultSession, true)
   limitPermissions(session.fromPartition(WEB_SESSION), false)
+  if (!(await opensAsUsual({ helper: updateHelper, dist, folders, env, test: testWindow }))) return
   return openWhenStarted().then(() => {
     if (BrowserWindow.getAllWindows().length === 0) app.quit()
   })

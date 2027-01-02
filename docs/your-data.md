@@ -77,6 +77,8 @@ Compiled extensions in the cache are named for the engine that compiled them. Wh
 
 The installed app asks GitHub every 6 hours whether there is a new version of Mozaic, and downloads it. It sends nothing that says who you are, but GitHub sees your IP address. To stop it, turn off **Look for updates** in Settings → Updates. A Mozaic built from source never asks.
 
+A version it downloaded installs the next time you open Mozaic, unless Claude is in the middle of something. Mozaic then closes and opens again by itself.
+
 An update keeps the version it replaced, with a copy of your data from just before, until the next update. When you go back to an earlier version, what you had is put aside and kept until you delete it under **App update**, at the top of the window.
 
 ## Removing an extension
