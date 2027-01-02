@@ -18,6 +18,7 @@ not-tools = [
   "note-reads",
   "note-progress",
   "note-saved-scripts",
+  "note-updates",
   "open-change",
   "open-store-entry",
   "pick-view",
@@ -28,6 +29,7 @@ not-tools = [
   "show",
   "show-me",
   "stopped-extensions",
+  "update-notes",
 ]
 
 [settings]
