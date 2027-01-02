@@ -8,6 +8,7 @@ type Identity = { readonly bundleId: string; readonly teamId: string }
 type Purpose = "sign" | "try"
 type Sum = { readonly name: string; readonly sha256: string }
 type Zip = Sum & { readonly bytes: number }
+type Changes = { readonly since: string; readonly changes: readonly string[] }
 type Built = { readonly version: string; readonly commit: string; readonly minMacos: string; readonly zip: Zip }
 
 const REPOSITORY = path.join(import.meta.dirname, "..")
@@ -35,7 +36,8 @@ const USAGE = `usage: bun scripts/release.ts version <run number> [tag]
        bun scripts/release.ts verify <app> <dmg>
        bun scripts/release.ts smoke <app>
        bun scripts/release.ts manifest <app> <folder>
-       bun scripts/release.ts notes <version>`
+       bun scripts/release.ts notes <version>
+       bun scripts/release.ts shapes <mozaic>`
 
 export const versionFrom = (tag: string, run: string) => {
   if (!tag) return `0.0.0-try.${run}`
@@ -81,7 +83,16 @@ const HELPER = `/Applications/Mozaic.app/${PROGRAMS}/mozaic-update`
 
 const fileName = (version: string, kind: "dmg" | "zip") => `Mozaic-${version}-${ARCH}.${kind}`
 
-export const notes = (version: string) =>
+const changedVersions = (changed?: Changes) =>
+  changed?.changes.length
+    ? `
+
+If you write extensions, these versions changed since ${changed.since}:
+
+${changed.changes.map((change) => `- ${change}`).join("\n")}`
+    : ""
+
+export const notes = (version: string, changed?: Changes) =>
   `Mozaic runs on a Mac with Apple silicon. To install it, download \`${fileName(version, "dmg")}\`, open it, and drag Mozaic to your Applications folder.
 
 Mozaic looks for a new version every 6 hours and downloads it. **App update**, at the top of the window, says when one is ready and installs it when you choose. To get release candidates too, set **Versions** to prerelease in Settings → Updates.
@@ -92,7 +103,7 @@ Each update keeps the version before it, with your data as it was then. To go ba
 ${HELPER} go-back
 \`\`\`
 
-A version you replaced by hand isn't kept, so this can't bring it back.`
+A version you replaced by hand isn't kept, so this can't bring it back.${changedVersions(changed)}`
 
 const execute = (program: string, ...args: readonly string[]) => {
   const { error, status, stdout, stderr } = spawnSync(program, args, { encoding: "utf8" })
@@ -174,8 +185,13 @@ const main = async ([command, ...args]: readonly string[]) => {
     const { smoke } = await import("./releaseSmoke.ts")
     await smoke(first, versionOf(first))
   } else if (command === "manifest" && second) writeManifest(first, second)
-  else if (command === "notes" && first) console.log(notes(first))
-  else {
+  else if (command === "notes" && first) {
+    const { changesSinceStable } = await import("./releaseShapes.ts")
+    console.log(notes(first, changesSinceStable()))
+  } else if (command === "shapes" && first) {
+    const { checkShapes } = await import("./releaseShapes.ts")
+    console.log(checkShapes(first))
+  } else {
     console.error(USAGE)
     process.exitCode = 2
   }

@@ -143,6 +143,14 @@ describe("the files beside the app", () => {
     )
     expect(notes("0.2.1")).toContain("put aside, not deleted")
   })
+
+  it("has notes that end with the versions that changed, when any did", () => {
+    const changes = ["`mozaic:agent` 0.13.0 → 0.14.0", "`mozaic:web` 0.2.0 is new"]
+    expect(notes("0.3.0", { since: "v0.2.0", changes })).toBe(
+      `${notes("0.3.0")}\n\nIf you write extensions, these versions changed since v0.2.0:\n\n- ${changes[0]}\n- ${changes[1]}`,
+    )
+    expect(notes("0.3.0", { since: "v0.2.0", changes: [] })).toBe(notes("0.3.0"))
+  })
 })
 
 describe("the release workflow", () => {
@@ -175,6 +183,12 @@ describe("the release workflow", () => {
     const places = steps.map((step) => jobs.build?.indexOf(step) ?? -1)
     expect(places).not.toContain(-1)
     expect(places).toEqual(places.toSorted((one, other) => one - other))
+  })
+
+  it("compares with the last stable release, in the two jobs that have the whole history", () => {
+    expect(has("scripts/release.ts shapes target/release/mozaic\n")).toEqual(["build"])
+    expect(has("scripts/release.ts notes ")).toEqual(["publish"])
+    expect(has("fetch-depth: 0\n")).toEqual(["build", "publish"])
   })
 
   it("signs and publishes only for a pushed tag, and tries otherwise", () => {
