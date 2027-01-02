@@ -131,9 +131,17 @@ The menu bar lists every shortcut.
 
 ## Getting started
 
-Mozaic is in early development. It runs on macOS with Apple silicon, is built from source, and uses Claude Code as its agent.
+Mozaic is in early development. It runs on macOS with Apple silicon and uses Claude Code as its agent. Download the app, or build it from source to work on Mozaic itself.
 
-### Requirements
+### Install
+
+1. Download the DMG from the newest version on [the releases page](https://github.com/threeringsdev/mozaic/releases).
+2. Open it, and drag Mozaic to your Applications folder.
+3. For the agent, have [Claude Code](https://claude.com/claude-code) installed and signed in, and node with npm.
+
+Mozaic downloads new versions by itself, and **App update**, at the top of the window, says when one is ready. You need Rust only to build an extension or change one, and Mozaic offers to install it then.
+
+### Requirements to build from source
 
 - [Rust](https://rustup.rs) through rustup. The repository's `rust-toolchain.toml` picks the version and adds the two wasm targets.
 - [bun](https://bun.sh) 1.4.0 or newer, plus node and npm. An older bun can't read `bun.lock` and installs other versions; `bun upgrade` gets a newer one.
