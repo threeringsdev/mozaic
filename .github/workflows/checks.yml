@@ -123,6 +123,17 @@ jobs:
             target/stamps
           key: extensions-${{ runner.os }}-${{ github.sha }}
           restore-keys: extensions-${{ runner.os }}-
+      - name: What the cache brought
+        run: |
+          du -sh target/* target/*/* target/wasm32*/*/deps 2>/dev/null | sort -h | tail -40
+          ls target target/wasm32* 2>/dev/null
+      - name: Time the first build
+        run: cargo build -p mozaicd --bin mozaic --timings 2>&1 | grep -v warning | tail -90
+      - name: Time the extensions' build
+        run: |
+          date
+          target/debug/mozaic build --prepare $(ls -d extensions/*/ fixtures/extensions/*/ | sed 's|/$||') 2>&1 | grep -E 'Compiling|Finished' | while read -r l; do echo "$(date +%T) $l"; done
+          date
       - run: scripts/build-wasm
       - name: Save the built extensions
         if: github.ref == 'refs/heads/main' && matrix.part == 1
