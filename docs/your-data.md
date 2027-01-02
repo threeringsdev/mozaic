@@ -13,7 +13,7 @@ These are the installed app's places. A Mozaic you run from a checkout may keep 
 | `.../content.sqlite` | The content store: what each command printed, text from files you opened, and the larger parts of your agent's work (tool output, tool input, diffs, pictures you attached). It is plain text and pictures, not encrypted. |
 | `.../logs/` | One log file per extension, for what it writes to its error output. |
 | `.../extensions/` | Each extension's own data, in a folder named for it. |
-| `.../installed/` | Extensions someone else built, each in a folder named for its package. |
+| `.../installed/` | Extensions someone else built, each in a folder named for its package. `.records/` in it says where each came from, when you added it, its files, and what you let its tools do. `.staging/` holds one while Mozaic checks it and asks you, and is emptied after. |
 | `.../pty/` | What keeps your shells running when the window is closed. |
 | `.../versions/` | What the update helper in the installed app keeps: a downloaded version, and earlier versions of the app, each with your data as it was then. |
 | `.../daemon.lock` | Nothing. The daemon holds it while it runs, so a second one can't start on the same folder. |
@@ -86,6 +86,10 @@ An update keeps the version it replaced, with a copy of your data from just befo
 `mozaic ext remove <name> --forget` also forgets what it can. It lists each thing it will change, with its path, and asks first (`--yes` agrees). Then it moves the extension's data folder (under `~/Library/Application Support/Mozaic/extensions/`), its cache folder (under `~/Library/Caches/Mozaic/extensions/`), and its presets to your Trash, and takes its tables out of `settings.toml`, leaving the rest of the file as it was and putting a copy of the old file in your Trash. The folders are named for the package id with the `:` replaced by `-`, such as `mozaic-git`. It refuses while you have both a fork and the download it came from, since they share that data: remove one of them first, without `--forget`.
 
 It can't forget two things yet. The facts the extension recorded stay in the log, which only grows. What its commands printed and what its tools returned stay in the content store, which keeps content by what it is and when it was opened, not by which extension made it, so it ages out under the limits above. To clear them now, follow the steps for removing your data below.
+
+## What leaves your Mac when you add one
+
+`mozaic ext add <GitHub link> --prebuilt` downloads two files from GitHub with the `curl` that comes with macOS. GitHub sees your address and which extension you asked for. Mozaic sends no token, no cookie, and nothing about you, and it doesn't read your `.curlrc`. Nothing is downloaded until you run it.
 
 ## Uninstall Mozaic
 
