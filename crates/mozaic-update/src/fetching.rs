@@ -63,12 +63,11 @@ fn tidy(world: &World, installed: &Version) -> anyhow::Result<()> {
 }
 
 fn is_left_alone(world: &World, manifest: &Manifest, retry: bool) -> anyhow::Result<bool> {
-    let Manifest { version, zip, .. } = manifest;
+    let version = &manifest.version;
     if state::staged(world).as_ref() == Some(version) {
         return Ok(true);
     }
-    let skips = state::skips(world);
-    if !skips.iter().any(|skip| skip.covers(version, &zip.sha256)) {
+    if !is_skipped(world, manifest) {
         return Ok(false);
     }
     if retry {
@@ -76,6 +75,11 @@ fn is_left_alone(world: &World, manifest: &Manifest, retry: bool) -> anyhow::Res
         state::stop_skipping(world, version)?;
     }
     Ok(!retry)
+}
+
+fn is_skipped(world: &World, Manifest { version, zip, .. }: &Manifest) -> bool {
+    let skips = state::skips(world);
+    skips.iter().any(|skip| skip.covers(version, &zip.sha256))
 }
 
 fn downloaded(world: &World, manifest: &Manifest, lock: &fs::File) -> anyhow::Result<PathBuf> {
@@ -110,7 +114,9 @@ fn check_and_stage(world: &World, manifest: &Manifest, file: &Path) -> anyhow::R
     let problem = match checked {
         Ok(app) => {
             let _between_runs = state::lock_between_runs(world)?;
-            state::stage(world, &app, version)?;
+            if !is_skipped(world, manifest) {
+                state::stage(world, &app, version)?;
+            }
             return state::remove(&folder);
         }
         Err(error) => error.downcast::<Problem>()?,
@@ -118,13 +124,15 @@ fn check_and_stage(world: &World, manifest: &Manifest, file: &Path) -> anyhow::R
     state::remove(&unpacked)?;
     enough_space(&folder, world.free_space).with_context(|| problem.sentence.clone())?;
     let _between_runs = state::lock_between_runs(world)?;
+    if is_skipped(world, manifest) {
+        return state::remove(&folder);
+    }
     state::skip(
         world,
         Skip {
-            version: version.clone(),
-            why: Why::BadDownload,
             sha256: Some(zip.sha256.clone()),
             problem: Some(problem.sentence.clone()),
+            ..Skip::of(version, Why::BadDownload)
         },
     )?;
     state::remove(&folder)?;

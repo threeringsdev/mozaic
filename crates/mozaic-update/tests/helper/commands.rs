@@ -17,6 +17,12 @@ fn a_command_it_doesnt_know_prints_how_to_use_it() {
         &["apply", "--now", "--when-quiet"],
         &["apply", "--now", "--app", "/a/Mozaic.app"],
         &["resume", "--now"],
+        &["go-back", "0.2.0-0", "0.2.1-0"],
+        &["go-back", "--yes"],
+        &["forget"],
+        &["forget", "--data", "/d"],
+        &["forget", "0.2.0-0", "0.2.1-0"],
+        &["run", "apply", "--app", "/a/Mozaic.app", "--kept"],
         &["run", "apply"],
         &["run", "fetch", "--app", "/a/Mozaic.app"],
     ] {

@@ -71,6 +71,15 @@ pub enum Why {
 }
 
 impl Skip {
+    pub fn of(version: &Version, why: Why) -> Self {
+        Skip {
+            version: version.clone(),
+            why,
+            sha256: None,
+            problem: None,
+        }
+    }
+
     pub fn covers(&self, version: &Version, sha256: &str) -> bool {
         let same_bytes = self.sha256.as_deref() == Some(sha256);
         self.version == *version && (self.why != Why::BadDownload || same_bytes)

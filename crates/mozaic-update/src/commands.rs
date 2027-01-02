@@ -4,7 +4,9 @@ use std::process::ExitCode;
 use serde::Serialize;
 use serde_json::{Value, json};
 
+use crate::checks::Wanted;
 use crate::fetching::fetch;
+use crate::going_back;
 use crate::next::next;
 use crate::problem::{Kind, Problem};
 use crate::releases::Channel;
@@ -16,7 +18,7 @@ use crate::state;
 use crate::status::status;
 use crate::world::{Folders, World};
 
-const USAGE: &str = "usage: mozaic-update fetch [--channel stable|prerelease] [--retry] | mozaic-update discard | mozaic-update next | mozaic-update apply --now|--when-quiet | mozaic-update resume | mozaic-update status, each with [--data <folder>] [--config <folder>] [--cache <folder>]";
+const USAGE: &str = "usage: mozaic-update fetch [--channel stable|prerelease] [--retry] | mozaic-update discard | mozaic-update next | mozaic-update apply --now|--when-quiet | mozaic-update resume | mozaic-update go-back [<kept id>] | mozaic-update forget <kept id> | mozaic-update status, each with [--data <folder>] [--config <folder>] [--cache <folder>]";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Command {
@@ -25,14 +27,24 @@ enum Command {
     Next,
     Apply(Option<When>),
     Resume,
-    Run { what: What, when_quiet: bool },
+    GoBack(Option<String>),
+    Forget(String),
+    Run(Work),
     Status,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct Work {
+    what: What,
+    when_quiet: bool,
+    kept: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum What {
     Apply,
     Resume,
+    GoBack,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,6 +58,7 @@ impl What {
         match name {
             "apply" => Some(What::Apply),
             "resume" => Some(What::Resume),
+            "go-back" => Some(What::GoBack),
             _ => None,
         }
     }
@@ -92,7 +105,7 @@ pub fn run(
         .map_err(anyhow::Error::from)
         .and_then(|folders| {
             world.folders = folders;
-            answer(&world, &command)
+            answer(&world, command)
         })
         .unwrap_or_else(|error| Some(refusal(&world, &error)));
     if let Some(line) = &line {
@@ -110,8 +123,8 @@ fn refusal(world: &World, error: &anyhow::Error) -> Value {
     json!(problem)
 }
 
-fn answer(world: &World, command: &Command) -> anyhow::Result<Option<Value>> {
-    let line = match *command {
+fn answer(world: &World, command: Command) -> anyhow::Result<Option<Value>> {
+    let line = match command {
         Command::Fetch { channel, retry } => printed(fetch(world, channel, retry)?)?,
         Command::Discard => {
             let _between_runs = state::lock_between_runs(world)?;
@@ -122,8 +135,13 @@ fn answer(world: &World, command: &Command) -> anyhow::Result<Option<Value>> {
         Command::Apply(Some(When::Quiet)) => hand_over(world, &["apply", "--when-quiet"])?,
         Command::Apply(_) => hand_over(world, &["apply"])?,
         Command::Resume => hand_over(world, &["resume"])?,
-        Command::Run { what, when_quiet } => {
-            run_as_the_copy(world, what, when_quiet)?;
+        Command::GoBack(id) => going_back::go_back(world, id.as_deref())?,
+        Command::Forget(id) => {
+            going_back::forget(world, &id)?;
+            json!({})
+        }
+        Command::Run(work) => {
+            run_as_the_copy(world, work)?;
             return Ok(None);
         }
         Command::Status => printed(status(world)?)?,
@@ -131,23 +149,34 @@ fn answer(world: &World, command: &Command) -> anyhow::Result<Option<Value>> {
     Ok(Some(line))
 }
 
-fn run_as_the_copy(world: &World, what: What, when_quiet: bool) -> anyhow::Result<()> {
+fn run_as_the_copy(world: &World, work: Work) -> anyhow::Result<()> {
+    let wanted = match work.what {
+        What::Apply => Some(Wanted::Staged {
+            when_quiet: work.when_quiet,
+        }),
+        What::GoBack => Some(Wanted::Kept(work.kept)),
+        What::Resume => None,
+    };
     let _lock = state::lock_for_a_run(world)?;
     starting_copy::delete_others(world)?;
-    if what == What::Resume || runs::update_file(world).exists() {
+    if let Some(wanted) = wanted.filter(|_| !runs::update_file(world).exists()) {
+        let running = Running::begin(world, starting_copy::own_name()?, &wanted)?;
+        starting_copy::say(world, &json!({ "started": running.update.to }));
+        running.install();
+    } else {
         let resumed = resume(world)?;
         starting_copy::say(world, &resumed.line());
         resumed.go_on();
-    } else {
-        let running = Running::begin(world, starting_copy::own_name()?, when_quiet)?;
-        starting_copy::say(world, &json!({ "started": running.update.to }));
-        running.install();
     }
     Ok(())
 }
 
 fn printed(answer: impl Serialize) -> anyhow::Result<Value> {
     Ok(serde_json::to_value(answer)?)
+}
+
+fn is_a_name(arg: &str) -> bool {
+    !arg.starts_with("--")
 }
 
 fn parse(mut args: impl Iterator<Item = String>) -> Option<(Command, Named)> {
@@ -160,10 +189,13 @@ fn parse(mut args: impl Iterator<Item = String>) -> Option<(Command, Named)> {
         "next" => Command::Next,
         "apply" => Command::Apply(None),
         "resume" => Command::Resume,
-        "run" => Command::Run {
+        "go-back" => Command::GoBack(None),
+        "forget" => Command::Forget(args.next().filter(|arg| is_a_name(arg))?),
+        "run" => Command::Run(Work {
             what: What::named(&args.next()?)?,
             when_quiet: false,
-        },
+            kept: None,
+        }),
         "status" => Command::Status,
         _ => return None,
     };
@@ -176,17 +208,19 @@ fn parse(mut args: impl Iterator<Item = String>) -> Option<(Command, Named)> {
             ("--retry", Command::Fetch { retry, .. }) => *retry = true,
             ("--now", Command::Apply(when @ None)) => *when = Some(When::Now),
             ("--when-quiet", Command::Apply(when @ None)) => *when = Some(When::Quiet),
-            ("--when-quiet", Command::Run { when_quiet, .. }) => *when_quiet = true,
-            ("--app", Command::Run { .. }) => named.app = Some(args.next()?.into()),
+            ("--when-quiet", Command::Run(work)) => work.when_quiet = true,
+            ("--kept", Command::Run(work)) => work.kept = Some(args.next()?),
+            ("--app", Command::Run(_)) => named.app = Some(args.next()?.into()),
             ("--data", _) => named.data = Some(args.next()?.into()),
             ("--config", _) => named.config = Some(args.next()?.into()),
             ("--cache", _) => named.cache = Some(args.next()?.into()),
+            (_, Command::GoBack(kept @ None)) if is_a_name(&arg) => *kept = Some(arg),
             _ => return None,
         }
     }
     let is_whole = match command {
         Command::Apply(when) => when.is_some(),
-        Command::Run { .. } => named.app.is_some(),
+        Command::Run(_) => named.app.is_some(),
         _ => true,
     };
     is_whole.then_some((command, named))

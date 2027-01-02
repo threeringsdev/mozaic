@@ -134,6 +134,13 @@ describe("the files beside the app", () => {
     expect(text).toContain("doesn't update itself")
     expect(text).toContain("quit Mozaic and drag the new app over the old one")
   })
+
+  it("has notes that say how to go back", () => {
+    expect(notes("0.2.1")).toContain(
+      "```sh\n/Applications/Mozaic.app/Contents/Resources/sdk/target/release/mozaic-update go-back\n```",
+    )
+    expect(notes("0.2.1")).toContain("put aside, not deleted")
+  })
 })
 
 describe("the release workflow", () => {

@@ -77,12 +77,22 @@ export const manifest = (built: Built) => ({ format: 1, arch: ARCH, ...built })
 
 export const checksums = (files: readonly Sum[]) => files.map(({ name, sha256 }) => `${sha256}  ${name}\n`).join("")
 
+const HELPER = `/Applications/Mozaic.app/${PROGRAMS}/mozaic-update`
+
 const fileName = (version: string, kind: "dmg" | "zip") => `Mozaic-${version}-${ARCH}.${kind}`
 
 export const notes = (version: string) =>
   `Mozaic runs on a Mac with Apple silicon. To install it, download \`${fileName(version, "dmg")}\`, open it, and drag Mozaic to your Applications folder.
 
-This version doesn't update itself. Install the next one the same way: quit Mozaic and drag the new app over the old one.`
+This version doesn't update itself. Install the next one the same way: quit Mozaic and drag the new app over the old one.
+
+Each time Mozaic's update helper installs a version, it keeps the one before with your data as it was then. To go back to it, run this in Terminal. It asks first, and what you did since the update is put aside, not deleted.
+
+\`\`\`sh
+${HELPER} go-back
+\`\`\`
+
+A version you replaced by hand isn't kept, so this can't bring it back.`
 
 const execute = (program: string, ...args: readonly string[]) => {
   const { error, status, stdout, stderr } = spawnSync(program, args, { encoding: "utf8" })

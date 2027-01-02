@@ -74,3 +74,28 @@ fn a_staged_version_can_be_thrown_away() {
     assert!(!place.versions().join("staged").exists());
     place.fetch().is(Some("0.2.1"), Some("0.2.1"));
 }
+
+#[test]
+fn a_version_you_went_back_from_while_it_downloaded_isnt_staged() {
+    for is_good in [true, false] {
+        let place = Place::with("0.2.0");
+        if is_good {
+            place.release("0.2.1");
+        } else {
+            place.release_as("0.2.1", b"not a zip".to_vec());
+        }
+        let go_on = place.server.hold_next(&zip_path("0.2.1"), 3);
+        let look = place.starting(&["fetch"]).spawn().unwrap();
+        until("the download", || place.downloads("0.2.1") == 1);
+        let skipped =
+            json!({ "format": 1, "versions": [{ "version": "0.2.1", "why": "went-back" }] });
+        place.write("skipped.json", &skipped.to_string());
+        go_on.send(()).unwrap();
+        said(look).is(Some("0.2.1"), None);
+        assert!(!place.versions().join("staged").exists());
+        assert!(place.downloading().is_empty());
+        assert_eq!(place.file("skipped.json"), skipped);
+        place.fetch().is(Some("0.2.1"), None);
+        assert_eq!(place.downloads("0.2.1"), 1);
+    }
+}
