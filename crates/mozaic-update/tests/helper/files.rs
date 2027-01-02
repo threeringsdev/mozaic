@@ -127,6 +127,7 @@ fn status_says_what_is_installed_staged_and_skipped_and_where_to_read_more() {
         json!({
             "installed": { "version": "0.2.0", "page": page("0.2.0") },
             "staged": null,
+            "installsByItself": false,
             "skipped": [],
             "kept": [],
             "outcome": null,
@@ -146,6 +147,7 @@ fn status_says_what_is_installed_staged_and_skipped_and_where_to_read_more() {
         json!({
             "installed": { "version": "0.2.0", "page": page("0.2.0") },
             "staged": { "version": "0.2.1", "page": page("0.2.1") },
+            "installsByItself": true,
             "skipped": [{
                 "version": "0.2.2",
                 "page": page("0.2.2"),

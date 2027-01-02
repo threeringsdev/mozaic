@@ -50,6 +50,7 @@ fn wait_ms(timer: &Timer) -> u32 {
 fn recorded(fact: &Fact, caused_by: Option<&str>) -> Result<(), String> {
     match fact {
         Fact::Standing(standing) => emit(PACKAGE, &**standing, caused_by),
+        Fact::NextOpening(next) => emit(PACKAGE, next, caused_by),
         Fact::Looked(looked) => emit(PACKAGE, looked, caused_by),
         Fact::QuietWanted(wanted) => emit(PACKAGE, wanted, caused_by),
         Fact::QuietEnded(ended) => emit(PACKAGE, ended, caused_by),

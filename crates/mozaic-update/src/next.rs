@@ -4,6 +4,7 @@ use serde::Serialize;
 use crate::checking;
 use crate::releases::is_higher;
 use crate::runs::{self, Ending, Outcome};
+use crate::settings::Settings;
 use crate::state::{self, Found};
 use crate::world::World;
 
@@ -26,14 +27,26 @@ pub fn next(world: &World) -> anyhow::Result<Next> {
     let what = if runs::update_file(world).exists() {
         during_a_run(state::is_updating(world))
     } else {
-        between_runs(
+        opening(
+            world,
             state::staged(world).as_ref(),
             &checking::version_of(&world.app)?,
-            &runs::outcome(world),
-            state::has_unreadable_skips(world),
         )
     };
     Ok(Next { what })
+}
+
+pub fn installs_by_itself(world: &World, staged: Option<&Version>, installed: &Version) -> bool {
+    opening(world, staged, installed) == Do::Apply
+}
+
+fn opening(world: &World, staged: Option<&Version>, installed: &Version) -> Do {
+    between_runs(
+        staged.filter(|staged| Settings::read(world).allow(staged)),
+        installed,
+        &runs::outcome(world),
+        state::has_unreadable_skips(world),
+    )
 }
 
 fn during_a_run(goes_on: bool) -> Do {

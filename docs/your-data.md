@@ -75,7 +75,7 @@ Compiled extensions in the cache are named for the engine that compiled them. Wh
 
 ## Looking for a new version
 
-The installed app asks GitHub every 6 hours whether there is a new version of Mozaic, and downloads it. It sends nothing that says who you are, but GitHub sees your IP address. To stop it, turn off **Look for updates** in Settings → Updates. A Mozaic built from source never asks.
+The installed app asks GitHub every 6 hours whether there is a new version of Mozaic, and downloads it. It sends nothing that says who you are, but GitHub sees your IP address. To stop it, turn off **Look for updates** in Settings → Updates. While it is off, no version installs by itself, and one you get with **Check now** installs when you say so. A Mozaic built from source never asks.
 
 A version it downloaded installs the next time you open Mozaic, unless Claude is in the middle of something. Mozaic then closes and opens again by itself.
 
@@ -91,11 +91,11 @@ It can't forget two things yet. The facts the extension recorded stay in the log
 
 ## Uninstall Mozaic
 
-Mozaic is built from source, so it has no installer to run backwards. It keeps its files in the places above and in the checkout you built, and it doesn't edit your shell's startup files; its terminals load their own shell integration. If `mozaic doctor` installed tools for you (Rust, wasm-tools), those are yours to keep or remove.
+Mozaic is one app, or a checkout you built, and has no uninstaller. It keeps its files in the places above, and it doesn't edit your shell's startup files; its terminals load their own shell integration. If `mozaic doctor` installed tools for you (Rust, wasm-tools), those are yours to keep or remove.
 
 1. Quit the window.
-2. Stop the daemon: `mozaic stop`. Shells you left running keep their own processes (`mozaic-pty`); check Activity Monitor for any left and quit them.
-3. Move the checkout you cloned to the Trash. It holds the build, including the Electron app.
+2. Stop the daemon: `mozaic stop`, which in the installed app is `/Applications/Mozaic.app/Contents/Resources/sdk/target/release/mozaic stop`. Shells you left running keep their own processes (`mozaic-pty`); check Activity Monitor for any left and quit them.
+3. Move Mozaic from your Applications folder to the Trash, or the checkout you cloned, which holds the build, including the Electron app.
 4. Move `~/Library/Application Support/Mozaic` and `~/Library/Caches/Mozaic` to the Trash. This deletes the log and the content store. If your checkout ran as Mozaic Dev, its folders are the ones named `Mozaic Dev` beside them.
 5. Move `~/.config/mozaic` to the Trash if you want to forget your settings, extensions, and sketches, and `~/.config/mozaic-dev` for Mozaic Dev's. Keep them if you might come back.
 6. If you used Claude Code through Mozaic and want its history gone, that is in `~/.claude`, and it is Claude Code's, not Mozaic's.

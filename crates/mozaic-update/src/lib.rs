@@ -17,6 +17,7 @@ mod resume;
 mod rollback;
 mod run;
 mod runs;
+mod settings;
 mod starting;
 mod starting_copy;
 mod state;

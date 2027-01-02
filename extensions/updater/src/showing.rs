@@ -201,15 +201,12 @@ fn refused(version: &str, sentence: &str) -> Shown {
     }
 }
 
-fn ready(standing: &Standing, staged: &Release, installed: &Release) -> Shown {
-    let left_to_you = standing.last.as_ref().is_some_and(|last| {
-        last.has_failed() && (last.after.is_none() || is_about_staged(standing, last))
-    });
-    let installs = match left_to_you {
-        true => "Choose when to install it.",
-        false => {
+fn ready(known: &Known, staged: &Release, installed: &Release) -> Shown {
+    let installs = match known.installs_by_itself {
+        true => {
             "It installs the next time you open Mozaic, if no Claude is in the middle of something."
         }
+        false => "Choose when to install it.",
     };
     Shown {
         chip: Some(("Update ready", Tone::Info)),
@@ -243,7 +240,7 @@ fn staged(known: &Known, standing: &Standing, installed: &Release) -> Option<Sho
             && is_about_staged(standing, last)
             && is_installed(standing, last.before.as_ref())
     });
-    (!stands_in).then(|| ready(standing, staged, installed))
+    (!stands_in).then(|| ready(known, staged, installed))
 }
 
 fn went_back(standing: &Standing, last: &Outcome) -> Option<Shown> {
