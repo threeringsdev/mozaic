@@ -293,6 +293,10 @@ fn adding_a_name_or_an_optional_field_anywhere_breaks_nothing() {
             ],
         ),
         (
+            "a new setting",
+            vec![("    order: order,", "    order: order,\n    loud: bool,")],
+        ),
+        (
             "the fields and cases in another order",
             vec![
                 ("    calm,\n    loud,", "    loud,\n    calm,"),
@@ -320,6 +324,16 @@ fn adding_a_name_or_an_optional_field_anywhere_breaks_nothing() {
 #[test]
 fn whatever_changes_what_was_there_is_named() {
     for (what, edits, named) in [
+        (
+            "a setting with another type beside a new one",
+            vec![("    order: order,", "    order: bool,\n    loud: bool,")],
+            "settings",
+        ),
+        (
+            "a setting that is gone",
+            vec![("    order: order,", "    loud: bool,")],
+            "settings",
+        ),
         (
             "a needed field",
             vec![(
@@ -515,6 +529,27 @@ fn whatever_changes_what_was_there_is_named() {
     ] {
         assert_eq!(breaks(&edits), Some(format!("t:notes/{named}")), "{what}");
     }
+}
+
+#[test]
+fn a_new_setting_breaks_a_fact_that_holds_the_settings() {
+    let held = NOTES
+        .replacen(
+            "  use types.{id, tag, place, tone, marks};",
+            "  use types.{id, tag, place, tone, marks};\n  use settings.{settings};",
+            1,
+        )
+        .replacen(
+            "    by: option<string>,",
+            "    by: option<string>,\n    under: settings,",
+            1,
+        );
+    let more = held.replacen("    order: order,", "    order: order,\n    loud: bool,", 1);
+    let [held, more] = [held, more].map(|wit| WitPackage::parse(&[&wit]).unwrap());
+    assert_eq!(
+        breaking(&held, &more).unwrap(),
+        Some("t:notes/noted".to_owned())
+    );
 }
 
 fn write(dir: &Path, name: &str, text: &str) -> std::path::PathBuf {
