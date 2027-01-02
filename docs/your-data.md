@@ -14,6 +14,7 @@ Mozaic keeps what it records on your Mac, in these places. Your agent's own conv
 | `.../pty/` | What keeps your shells running when the window is closed. |
 | `.../daemon.lock` | Nothing. The daemon holds it while it runs, so a second one can't start on the same folder. |
 | `.../window/` | The window's own profile: Electron's cookies, storage, and cache, including the session web panels use. |
+| `.../versions/` | What the update helper in the installed app keeps: a downloaded version, and earlier versions of the app, each with your data as it was then. |
 | `~/Library/Caches/Mozaic/` | Things Mozaic can rebuild: compiled extensions (`folds/`), builds (`build/`, `warm-up/`), the copy `mozaic ext add` builds before it asks (`adding/`), and each extension's cache (`extensions/`). |
 | `~/.config/mozaic/` | What you've chosen and made: `settings.toml`, your extensions (`extensions/`), your presets, and the sketches you keep. |
 
@@ -42,6 +43,12 @@ An extension gives a kind its first limits with `max-age` and `max-size` in its 
 Compiled extensions in the cache are named for the engine that compiled them. When Mozaic starts, it removes the ones for an older engine, since nothing can use them, and says how many and how much in its log. Mozaic compiles the extension again the next time it loads.
 
 `mozaic storage` shows what is kept, by kind, with sizes and what the next sweep will clear, and `mozaic storage clear-caches` moves compiled extensions that are out of date to the Trash. The log has no such limit today. To clear everything, follow the steps for removing your data below.
+
+## Looking for a new version
+
+The installed app asks GitHub every 6 hours whether there is a new version of Mozaic, and downloads it. It sends nothing that says who you are, but GitHub sees your IP address. To stop it, turn off **Look for updates** in Settings → Updates. A Mozaic built from source never asks.
+
+An update keeps the version it replaced, with a copy of your data from just before, until the next update. When you go back to an earlier version, what you had is put aside and kept until you delete it under **App update**, at the top of the window.
 
 ## Removing an extension
 

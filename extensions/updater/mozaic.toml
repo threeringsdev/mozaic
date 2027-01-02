@@ -1,0 +1,66 @@
+icon = "update"
+color = "blue"
+
+not-tools = [
+  "check-now",
+  "dismiss",
+  "forget",
+  "go-back",
+  "restart-now",
+  "state",
+  "stop-waiting",
+  "try-again",
+  "update",
+  "update-status",
+  "when-quiet",
+]
+
+[settings]
+check = true
+channel = "stable"
+
+[[section]]
+id = "update"
+title = "App update"
+icon = "update"
+query = "update"
+status = "update-status"
+opens = "popover"
+rail = "top"
+
+[[settings-tab]]
+title = "Updates"
+order = 90
+
+[[setting-row]]
+settings = ["check"]
+label = "Look for updates"
+
+[[setting-row]]
+settings = ["channel"]
+label = "Versions"
+
+[[risk]]
+request = "restart-now"
+level = "sends-out"
+reason = "Restarts Mozaic in another version"
+
+[[risk]]
+request = "when-quiet"
+level = "sends-out"
+reason = "Restarts Mozaic in another version"
+
+[[risk]]
+request = "try-again"
+level = "sends-out"
+reason = "Downloads a version of Mozaic"
+
+[[risk]]
+request = "go-back"
+level = "destroys"
+reason = "Puts your data back as it was"
+
+[[risk]]
+request = "forget"
+level = "destroys"
+reason = "Deletes a version and its data"

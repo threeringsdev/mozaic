@@ -636,6 +636,31 @@ fn stopping_the_host_kills_the_processes_reactors_started() {
     wait_until("killed process", || !sleeping(seconds));
 }
 
+struct EndedAfter(u32);
+
+impl Drop for EndedAfter {
+    fn drop(&mut self) {
+        let named = format!("^/bin/sleep {}$", self.0);
+        let _ = Command::new("pkill").args(["-f", &named]).status();
+    }
+}
+
+#[test]
+#[ignore = "loads the echo fixture extension and the terminal fold, which the real tier builds"]
+fn a_process_in_its_own_session_outlives_its_extension() {
+    let rig = Rig::new(accept_all());
+    let held = unique_seconds() + 4;
+    let detached = held + 10_000;
+    let _ended = EndedAfter(detached);
+    rig.start_block(&format!("detach {detached}"));
+    rig.start_block(&format!("hold {held}"));
+    wait_until("detached process", || sleeping(detached));
+    wait_until("held process", || sleeping(held));
+    rig.reload();
+    wait_until("killed process", || !sleeping(held));
+    assert!(sleeping(detached), "it stopped with its extension");
+}
+
 #[test]
 #[ignore = "loads the echo fixture extension and the terminal fold, which the real tier builds"]
 fn a_reactor_that_crashes_three_times_in_five_minutes_stays_stopped() {

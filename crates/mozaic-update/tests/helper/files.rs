@@ -209,7 +209,7 @@ fn nothing_installs_by_itself_while_the_list_of_skipped_versions_cant_be_read() 
 fn a_kept_version_is_listed_also_when_its_file_cant_be_read() {
     let place = Place::with("0.2.1");
     let kept = json!({
-        "format": 1, "madeBy": "update", "version": "0.2.0", "bytes": 12, "at": 1,
+        "format": 1, "madeBy": "update", "version": "0.2.0", "bytes": 12, "at": 1_768_478_400,
     });
     let folder = |id: &str| place.versions().join("kept").join(id);
     place.write("kept/0.2.0-1/kept.json", &with_more(kept.clone()));
@@ -217,7 +217,8 @@ fn a_kept_version_is_listed_also_when_its_file_cant_be_read() {
         place.update(&["status"]).json["kept"],
         json!([{
             "id": "0.2.0-1", "folder": folder("0.2.0-1"),
-            "madeBy": "update", "version": "0.2.0", "bytes": 12, "at": 1,
+            "madeBy": "update", "version": "0.2.0", "bytes": 12, "at": 1_768_478_400,
+            "day": "15 January",
         }])
     );
     for text in unreadable(&kept) {

@@ -106,6 +106,8 @@ const RESTART_STEPS: readonly Step[] = [
     "sketch-extension",
     "-p",
     "threads-extension",
+    "-p",
+    "updater-extension",
   ),
   { ...heavy("sketch fuel in release", "scripts/check-sketch-fuel"), release: true },
   ...WINDOW_STEPS,

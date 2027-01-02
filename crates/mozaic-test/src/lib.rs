@@ -65,7 +65,12 @@ impl Rig {
     }
 
     pub fn with_settings(extensions: &[&str], settings: &str) -> Self {
-        Self::try_new(extensions, settings, HashMap::new())
+        Self::try_new(extensions, settings, HashMap::new(), None)
+            .unwrap_or_else(|error| panic!("starting the rig: {error:#}"))
+    }
+
+    pub fn with_bin(extensions: &[&str], bin: &Path) -> Self {
+        Self::try_new(extensions, "", HashMap::new(), Some(bin))
             .unwrap_or_else(|error| panic!("starting the rig: {error:#}"))
     }
 
@@ -83,6 +88,7 @@ impl Rig {
             extensions,
             "",
             HashMap::from([("mozaic:pty".to_owned(), shells)]),
+            None,
         )
         .unwrap_or_else(|error| panic!("starting the rig: {error:#}"))
     }
@@ -101,6 +107,7 @@ impl Rig {
             extensions,
             "",
             HashMap::from([("mozaic:pty".to_owned(), shells)]),
+            None,
         )
         .unwrap_or_else(|error| panic!("starting the rig: {error:#}"))
     }
@@ -109,6 +116,7 @@ impl Rig {
         extensions: &[&str],
         settings: &str,
         answered: HashMap<String, CorePackage>,
+        bin: Option<&Path>,
     ) -> anyhow::Result<Self> {
         let settings = Settings::parse(settings, Path::new("settings.toml"))?;
         let dir = tempfile::tempdir()?;
@@ -130,6 +138,9 @@ impl Rig {
         let mut paths = Paths::under(dir.path(), &repo());
         paths.builtins = builtins;
         paths.compiled = built_root().join("compiled");
+        if let Some(bin) = bin {
+            paths.bin = bin.to_path_buf();
+        }
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .enable_all()
             .build()?;

@@ -127,12 +127,14 @@ describe("the files beside the app", () => {
     ).toBe(`${sha256}  Mozaic-0.2.1-arm64.zip\n${sha256}  manifest.json\n`)
   })
 
-  it("has notes that say how to install it, and the next one", () => {
+  it("has notes that say how to install it, and how the next one comes", () => {
     const text = notes("0.2.1")
     expect(text).toContain("`Mozaic-0.2.1-arm64.dmg`")
     expect(text).toContain("drag Mozaic to your Applications folder")
-    expect(text).toContain("doesn't update itself")
-    expect(text).toContain("quit Mozaic and drag the new app over the old one")
+    expect(text).toContain("looks for a new version every 6 hours")
+    expect(text).toContain("**App update**, at the top of the window")
+    expect(text).toContain("To get release candidates too, set **Versions** to prerelease in Settings → Updates")
+    expect(text).not.toContain("drag the new app over the old one")
   })
 
   it("has notes that say how to go back", () => {
